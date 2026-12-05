@@ -43,6 +43,12 @@ const reducedLayoutMotion = matchMedia("(prefers-reduced-motion: reduce)");
 /** @type {WeakMap<Element, Animation>} */
 const layoutAnimations = new WeakMap();
 
+reducedLayoutMotion.addEventListener("change", event => {
+  if (event.matches) {
+    document.querySelectorAll(layoutRegions).forEach(element => layoutAnimations.get(element)?.cancel());
+  }
+});
+
 function panelPositions() {
   const positions = new Map();
   if (reducedLayoutMotion.matches) return positions;
@@ -55,7 +61,10 @@ function panelPositions() {
   return positions;
 }
 function animatePanels(before) {
-  if (reducedLayoutMotion.matches) return;
+  if (reducedLayoutMotion.matches) {
+    document.querySelectorAll(layoutRegions).forEach(element => layoutAnimations.get(element)?.cancel());
+    return;
+  }
   const elements = [...document.querySelectorAll(layoutRegions)].filter(element => element.getClientRects().length);
   // Measure all final positions before starting animations so sibling offsets agree.
   const positions = elements.map(element => {
