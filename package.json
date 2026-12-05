@@ -1,0 +1,1 @@
+{"name":"switchyard-webmorph","version":"1.0.0","private":true,"description":"Switchyard adaptive storefront and shopping chat","dependencies":{"@ai-sdk/google":"^3.0.152","ai":"^6.0.343","zod":"^4.6.7"}}

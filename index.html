@@ -197,14 +197,15 @@
     </button>
     <section id="shopChat" aria-labelledby="shopChatTitle" hidden>
         <header class="shopChatHeader">
-            <h2 id="shopChatTitle">Shopping chat</h2>
+            <div><h2 id="shopChatTitle">Shopping chat</h2><span id="shopChatMode" hidden></span></div>
             <button type="button" id="shopChatClose" aria-label="Close shopping chat">✕</button>
         </header>
         <div id="shopChatLog" role="log" aria-live="polite" aria-label="Conversation" tabindex="0"></div>
         <form id="shopChatForm">
             <label for="shopChatInput">What are you shopping for?</label>
+            <p id="shopChatStatus" role="status" hidden></p>
             <div class="shopChatInputRow">
-                <input id="shopChatInput" maxlength="160" placeholder="Compare coding laptops under ₹70,000" required>
+                <input id="shopChatInput" maxlength="600" placeholder="Compare coding laptops under ₹70,000" required>
                 <button type="submit">Send</button>
             </div>
         </form>

@@ -1,83 +1,5 @@
 "use strict";
 
-const featured = [
-  {
-    id: 1,
-    title: "Air Force",
-    price: 119,
-    colors: [
-      {
-        code: "black",
-        img: "./img/air.png",
-      },
-      {
-        code: "darkblue",
-        img: "./img/air2.png",
-      },
-    ],
-  },
-  {
-    id: 2,
-    title: "Air Jordan",
-    price: 149,
-    colors: [
-      {
-        code: "lightgray",
-        img: "./img/jordan.png",
-      },
-      {
-        code: "green",
-        img: "./img/jordan2.png",
-      },
-    ],
-  },
-  {
-    id: 3,
-    title: "Blazer",
-    price: 109,
-    colors: [
-      {
-        code: "lightgray",
-        img: "./img/blazer.png",
-      },
-      {
-        code: "green",
-        img: "./img/blazer2.png",
-      },
-    ],
-  },
-  {
-    id: 4,
-    title: "Crater",
-    price: 129,
-    colors: [
-      {
-        code: "black",
-        img: "./img/crater.png",
-      },
-      {
-        code: "lightgray",
-        img: "./img/crater2.png",
-      },
-    ],
-  },
-  {
-    id: 5,
-    title: "Hippie",
-    price: 99,
-    colors: [
-      {
-        code: "gray",
-        img: "./img/hippie.png",
-      },
-      {
-        code: "black",
-        img: "./img/hippie2.png",
-      },
-    ],
-  },
-];
-
 function detect(text) {
   const normalized = text.toLowerCase();
   const laptop = /\b(laptops?|computers?|notebooks?|thinkpads?|coding|gaming|programming|ssd|ram|ryzen|core i[57])\b/.test(normalized);
@@ -116,23 +38,6 @@ function detect(text) {
 
 const categoryKeys = ["laptop", "bag", "shoe"];
 const categoryNames = { laptop: "Laptops", bag: "Bags", shoe: "Shoes" };
-const legacyDetails = [
-  { design: "Ankle-strap sneaker", use: "Everyday streetwear", upper: "Paneled, leather-look upper", fastening: "Laces and ankle strap", fit: "A higher collar with an adjustable ankle strap." },
-  { design: "Basketball-inspired high-top", use: "Streetwear", upper: "Paneled upper with contrasting overlays", fastening: "Laces", fit: "A high collar and structured profile." },
-  { design: "Retro court high-top", use: "Casual wear", upper: "Paneled upper with a contrasting side mark", fastening: "Laces", fit: "A slim, tall silhouette with a flat sole." },
-  { design: "Casual trainer", use: "Everyday wear", upper: "Low-cut upper with layered panels", fastening: "Laces", fit: "A low collar with a raised, speckled midsole." },
-  { design: "Knit low-top", use: "Casual wear", upper: "Textured, knit-look upper", fastening: "Laces", fit: "A low collar and flexible-looking knitted profile." }
-];
-const originalProducts = featured.map((product, index) => ({
-  id: String(product.id), name: product.title, price: product.price, brand: index === 1 ? "Jordan" : "Nike",
-  img: product.colors[0].img, colors: product.colors.map(({ code }) => ({ darkblue: "Navy", lightgray: "Light grey" }[code] || code[0].toUpperCase() + code.slice(1))),
-  variants: product.colors.map(({ img }) => img), sizes: [42, 43, 44], sizeSystem: "EU",
-  design: legacyDetails[index].design, fit: legacyDetails[index].fit, details: {
-    "Best for": legacyDetails[index].use, "Upper": legacyDetails[index].upper,
-    "Fastening": legacyDetails[index].fastening, "Size scale": "EU 42–44 in the demo catalog"
-  }
-}));
-const products = { ...manufacturerCatalog, shoe: [...originalProducts, ...manufacturerCatalog.shoe] };
 const allProducts = [...manufacturerCatalog.laptop, ...manufacturerCatalog.bag, ...products.shoe];
 const $ = (selector) => document.querySelector(selector);
 const wrapper = $(".sliderWrapper");
@@ -177,9 +82,10 @@ function department(category, request = null, productId = null, followUp = false
   const filters = {};
   if (request) {
     filters.budget = request.budget;
+    filters.brand = request.brand;
     if (category === "laptop") Object.assign(filters, { use: request.laptopUse, ram: request.ram, ssd: request.ssd });
     if (category === "bag") Object.assign(filters, { use: request.bagUse, capacity: request.capacity, sleeve: request.sleeve, color: request.color });
-    if (category === "shoe") Object.assign(filters, { color: request.color, size: request.size, brand: request.brand });
+    if (category === "shoe") Object.assign(filters, { color: request.color, size: request.size, sizeSystem: request.sizeSystem, use: request.shoeUse });
   }
   const applied = followUp ? { ...view.filters, ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)) } : filters;
   view = {
@@ -187,6 +93,7 @@ function department(category, request = null, productId = null, followUp = false
     quick: Boolean(request?.quick || (followUp && !request?.laptopMode && view.quick)),
     standard: Boolean(preferences[category]) && !request?.laptopMode,
     laptopMode: category === "laptop" ? request?.laptopMode || (followUp ? view.laptopMode : "compare") : "compare",
+    rank: request?.rank || (followUp ? view.rank : null),
     portability: Boolean(request?.portability || (followUp && !request?.laptopMode && view.portability))
   };
   clearChoices();
@@ -199,7 +106,7 @@ function matchingProducts() {
   const matches = products[view.category].filter((p) => {
     const matchingColors = p.colors?.filter((name) => !f.color || name.toLowerCase().includes(f.color.toLowerCase())) || [];
     let sizeMatches = !f.size;
-    if (!sizeMatches && p.sizeSystem !== "EU") {
+    if (!sizeMatches && (f.sizeSystem || "US") === (p.sizeSystem === "EU" ? "EU" : "US")) {
       sizeMatches = p.sizesByColor
         ? matchingColors.some((name) => p.sizesByColor[name]?.includes(Number(f.size)))
         : p.sizes?.includes(Number(f.size));
@@ -210,10 +117,18 @@ function matchingProducts() {
       (!f.sleeve || Number(p.sleeve?.match(/\d+(?:\.\d+)?/)?.[0]) >= Number(f.sleeve)) &&
       (!f.color || matchingColors.length > 0) && (!f.brand || p.brand === f.brand) && sizeMatches;
   });
-  if (isPortableView() || (view.category === "laptop" && view.portability && !view.standard)) {
-    matches.sort((a, b) => laptopWeight(a) - laptopWeight(b) || a.price - b.price);
-  }
+  const rankers = {
+    price: (a, b) => Number(Boolean(b.source)) - Number(Boolean(a.source)) || a.price - b.price,
+    weight: (a, b) => laptopWeight(a) - laptopWeight(b) || a.price - b.price,
+    battery: (a, b) => batteryCapacity(b) - batteryCapacity(a) || a.price - b.price,
+    capacity: (a, b) => b.capacity - a.capacity || a.price - b.price
+  };
+  const rank = isPortableView() || (view.category === "laptop" && view.portability && !view.standard) ? "weight" : view.rank;
+  if (rankers[rank]) matches.sort(rankers[rank]);
   return matches;
+}
+function batteryCapacity(product) {
+  return Math.max(0, ...(product.battery?.match(/\d+(?:\.\d+)?/g) || []).map(Number));
 }
 function laptopWeight(product) {
   return Number(product.weight?.match(/\d+(?:\.\d+)?/)?.[0] || Infinity);
@@ -302,7 +217,10 @@ function laptopReason() {
   const workload = filters.use === "Coding & work" ? " coding laptops" : filters.use ? " laptops for " + filters.use.toLowerCase() : " laptops";
   return isPortableView()
     ? "Showing the lightest" + workload + budget + " first for a quicker choice."
-    : "Showing" + workload + budget + " side by side" + (view.portability ? ", lightest first." : ".");
+    : "Showing" + workload + budget + " side by side" +
+      (view.portability || view.rank === "weight" ? ", lightest first." :
+        view.rank === "battery" ? ", largest listed battery first." :
+        view.rank === "price" ? ", lowest demo price first." : ".");
 }
 function renderLaptopWorkflow(product) {
   const container = $("#laptopWorkflow");
@@ -427,7 +345,8 @@ function renderCurrent(reset) {
     const f = view.filters;
     color = p.colors?.find((name) => (!f.color || name.toLowerCase().includes(f.color.toLowerCase())) &&
       (!f.size || !p.sizesByColor || p.sizesByColor[name]?.includes(Number(f.size)))) || p.colors?.[0];
-    size = p.sizeSystem !== "EU" && (p.sizesByColor?.[color] || p.sizes)?.includes(Number(f.size)) ? Number(f.size) : null;
+    size = (f.sizeSystem || "US") === (p.sizeSystem === "EU" ? "EU" : "US") &&
+      (p.sizesByColor?.[color] || p.sizes)?.includes(Number(f.size)) ? Number(f.size) : null;
   }
   for (const [n, slide] of [...wrapper.children].entries()) {
     slide.setAttribute("aria-hidden", String(n !== index));
@@ -538,7 +457,7 @@ document.addEventListener("click", (event) => {
     $("#product").scrollIntoView();
   } else if (laptopMode) {
     savePreviousView();
-    view = { ...view, laptopMode, quick: false, standard: false, portability: false };
+    view = { ...view, laptopMode, quick: false, standard: false, portability: false, rank: null };
     rebuild();
     $('#laptopModes [data-laptop-mode="' + laptopMode + '"]')?.focus({ preventScroll: true });
   }

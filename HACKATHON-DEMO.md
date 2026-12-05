@@ -6,7 +6,15 @@ Open [the storefront](./index.html) in Chrome or Edge. Use a fresh browser sessi
 2. Search for **Make it lightweight and quick**. The budget and coding goal carry over. The storefront replaces the table with a shorter list ordered by weight and promotes weight in the product highlights.
 3. Click **Undo** to restore the comparison, then search for **Travel bag for a 15.6-inch laptop**. Show how the same page now emphasizes capacity, laptop fit, and what fits inside.
 
-For the conversational version, open **Shopping chat** and send the same prompts. Leave the chat open so the audience can see the page rearrange after each message. Send **Undo** in chat to restore the previous layout. The chat uses the local catalog and the same intent rules as the search bar.
+For the conversational version, open **Shopping chat** and send the same prompts. Leave the chat open so the audience can see the page rearrange after each message. Send **Undo** in chat to restore the previous layout.
+
+### AI shopping chat
+
+On Vercel, the chat sends the current message, up to eight recent turns, and the active department and filters to a server function. The model receives Switchyard's demo catalog. It can answer questions or propose a supported storefront action. Switchyard validates the action and handles the actual products, layout, source links, and checkout.
+
+The deployed function uses the project's Vercel AI Gateway authentication by default. Enable AI Gateway for the team if the provider asks for account activation. Alternatively, add `GOOGLE_GENERATIVE_AI_API_KEY` as a server-side Vercel environment variable and redeploy to use Gemini directly. Keep the key out of client code and Git.
+
+The widget shows **AI shopping assistant** after a successful model reply. Opening the HTML file directly, or using the site when the model is unavailable, uses **Local catalog mode**.
 
 ## Measured walkthrough
 

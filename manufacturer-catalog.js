@@ -1446,3 +1446,101 @@ const manufacturerCatalog = {
     }
   ]
 };
+
+const featured = [
+  {
+    id: 1,
+    title: "Air Force",
+    price: 119,
+    colors: [
+      {
+        code: "black",
+        img: "./img/air.png",
+      },
+      {
+        code: "darkblue",
+        img: "./img/air2.png",
+      },
+    ],
+  },
+  {
+    id: 2,
+    title: "Air Jordan",
+    price: 149,
+    colors: [
+      {
+        code: "lightgray",
+        img: "./img/jordan.png",
+      },
+      {
+        code: "green",
+        img: "./img/jordan2.png",
+      },
+    ],
+  },
+  {
+    id: 3,
+    title: "Blazer",
+    price: 109,
+    colors: [
+      {
+        code: "lightgray",
+        img: "./img/blazer.png",
+      },
+      {
+        code: "green",
+        img: "./img/blazer2.png",
+      },
+    ],
+  },
+  {
+    id: 4,
+    title: "Crater",
+    price: 129,
+    colors: [
+      {
+        code: "black",
+        img: "./img/crater.png",
+      },
+      {
+        code: "lightgray",
+        img: "./img/crater2.png",
+      },
+    ],
+  },
+  {
+    id: 5,
+    title: "Hippie",
+    price: 99,
+    colors: [
+      {
+        code: "gray",
+        img: "./img/hippie.png",
+      },
+      {
+        code: "black",
+        img: "./img/hippie2.png",
+      },
+    ],
+  },
+];
+
+const legacyDetails = [
+  { design: "Ankle-strap sneaker", use: "Everyday streetwear", upper: "Paneled, leather-look upper", fastening: "Laces and ankle strap", fit: "A higher collar with an adjustable ankle strap." },
+  { design: "Basketball-inspired high-top", use: "Streetwear", upper: "Paneled upper with contrasting overlays", fastening: "Laces", fit: "A high collar and structured profile." },
+  { design: "Retro court high-top", use: "Casual wear", upper: "Paneled upper with a contrasting side mark", fastening: "Laces", fit: "A slim, tall silhouette with a flat sole." },
+  { design: "Casual trainer", use: "Everyday wear", upper: "Low-cut upper with layered panels", fastening: "Laces", fit: "A low collar with a raised, speckled midsole." },
+  { design: "Knit low-top", use: "Casual wear", upper: "Textured, knit-look upper", fastening: "Laces", fit: "A low collar and flexible-looking knitted profile." }
+];
+const originalProducts = featured.map((product, index) => ({
+  id: String(product.id), name: product.title, price: product.price, brand: index === 1 ? "Jordan" : "Nike",
+  img: product.colors[0].img, colors: product.colors.map(({ code }) => ({ darkblue: "Navy", lightgray: "Light grey" }[code] || code[0].toUpperCase() + code.slice(1))),
+  variants: product.colors.map(({ img }) => img), sizes: [42, 43, 44], sizeSystem: "EU",
+  design: legacyDetails[index].design, fit: legacyDetails[index].fit, details: {
+    "Best for": legacyDetails[index].use, "Upper": legacyDetails[index].upper,
+    "Fastening": legacyDetails[index].fastening, "Size scale": "EU 42–44 in the demo catalog"
+  }
+}));
+const products = { ...manufacturerCatalog, shoe: [...originalProducts, ...manufacturerCatalog.shoe] };
+
+if (typeof module === "object" && module.exports) module.exports = products;

@@ -880,3 +880,6 @@ footer {
   #shopChat { height: min(440px, 54dvh); }
   #shopChatToggle { width: 58px; height: 58px; }
 }
+#shopChatMode { display: block; color: #c7e8d8; font-size: .8rem; }
+#shopChatStatus { margin: 4px 0; color: var(--chat-muted); font-size: .84rem; }
+.shopChatInputRow button:disabled { opacity: .6; cursor: wait; }

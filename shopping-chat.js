@@ -4,13 +4,19 @@ const chatPanel = $("#shopChat");
 const chatToggle = $("#shopChatToggle");
 const chatInput = $("#shopChatInput");
 const chatLog = $("#shopChatLog");
+const chatHistory = [];
+let chatPending = false;
 const starterPrompts = [
   "Compare coding laptops under ₹70,000",
   "Travel bag for a 15.6-inch laptop",
   "Altra shoes in size 9"
 ];
 
-function addChatMessage(text, { user = false, actions = [], sources = [] } = {}) {
+function addChatMessage(text, { user = false, actions = [], sources = [], record = true } = {}) {
+  if (record) {
+    chatHistory.push({ role: user ? "user" : "assistant", content: text.slice(0, 700) });
+    if (chatHistory.length > 8) chatHistory.shift();
+  }
   const message = document.createElement("div");
   message.className = "shopChatMessage" + (user ? " shopChatUser" : "");
   const label = document.createElement("strong");
@@ -49,7 +55,7 @@ function setChatOpen(open) {
   if (open) {
     if (!chatLog.childElementCount) {
       addChatMessage("Tell me what you’re looking for. I can open the right department and rearrange it around your goal.", {
-        actions: starterPrompts.map((prompt) => ({ label: prompt, run: () => submitChat(prompt) }))
+        record: false, actions: starterPrompts.map((prompt) => ({ label: prompt, run: () => submitChat(prompt) }))
       });
     }
     chatInput.focus();
@@ -97,11 +103,10 @@ function summarizeLayout() {
   return "I opened the laptop catalog. " + count + ".";
 }
 
-function applyChatPlan(plan, category = plan.categories[0]) {
-  applyShoppingGoal(plan, category);
+function announceChatLayout(category, prefix = "") {
   const chosen = visible[index];
   window.scrollTo({ top: 0, behavior: "instant" });
-  addChatMessage(summarizeLayout(), {
+  addChatMessage(prefix && visible.length ? prefix + "\n\n" + summarizeLayout() : summarizeLayout(), {
     actions: chosen ? [{ label: "View " + chosen.name, run: () => {
       const position = view.category === category ? visible.findIndex(({ id }) => id === chosen.id) : -1;
       if (position < 0) department(category, null, chosen.id);
@@ -113,12 +118,12 @@ function applyChatPlan(plan, category = plan.categories[0]) {
     } }] : []
   });
 }
+function applyChatPlan(plan, category = plan.categories[0]) {
+  applyShoppingGoal(plan, category);
+  announceChatLayout(category);
+}
 
-function submitChat(raw) {
-  const text = raw.trim();
-  if (!text) return;
-  chatInput.value = "";
-  addChatMessage(text, { user: true });
+function respondLocally(text) {
   if (/^(?:undo(?: that| layout change)?|go back|previous layout)[.!]?$/i.test(text)) {
     addChatMessage(restoreShoppingLayout() ? "I restored the previous layout." : "There’s no earlier layout to restore yet.");
     return;
@@ -155,6 +160,94 @@ function submitChat(raw) {
     });
   } else {
     addChatMessage("I can help you shop for laptops, bags, and shoes. Tell me the product and what matters to you, such as budget, size, or weight.");
+  }
+}
+
+function storefrontContext() {
+  const numeric = ["budget", "ram", "ssd", "capacity", "sleeve", "size"];
+  const fields = [...numeric, "brand", "color", "sizeSystem", "use"];
+  const filters = Object.fromEntries(fields.filter((key) => view.filters[key])
+    .map((key) => [key, numeric.includes(key) ? Number(view.filters[key]) : view.filters[key]]));
+  return { category: view.category, selected: visible[index]?.id || null,
+    mode: view.category === "laptop" ? (view.standard ? "standard" : view.laptopMode) : null, filters };
+}
+
+function handleAIReply(result) {
+  if (!result || typeof result.reply !== "string" || !["answer", "shop", "clarify", "undo", "home"].includes(result.action)) {
+    throw new Error("Invalid AI shopping reply");
+  }
+  if (result.action === "shop") {
+    const category = result.category;
+    if (!categoryKeys.includes(category)) throw new Error("Unknown shopping category");
+    const f = result.filters || {};
+    const selected = products[category].find((product) => product.id === result.productId);
+    const laptopMode = ["portable", "compare"].includes(result.mode) ? result.mode : null;
+    const rank = {
+      laptop: ["price", "weight", "battery"], bag: ["price", "capacity"], shoe: ["price"]
+    }[category].includes(result.rank) ? result.rank : null;
+    department(category, {
+      budget: f.budget, ram: f.ram, ssd: f.ssd, capacity: f.capacity, sleeve: f.sleeve,
+      size: f.size, sizeSystem: f.sizeSystem, color: f.color, brand: f.brand, laptopMode, rank,
+      laptopUse: f.use, bagUse: f.use, shoeUse: f.use, quick: result.quick === true
+    }, selected?.id, result.preserveFilters === true && view.category === category);
+    announceChatLayout(category, result.reply);
+  } else if (result.action === "undo") {
+    addChatMessage(restoreShoppingLayout() ? "I restored the previous layout." : "There’s no earlier layout to restore yet.");
+  } else if (result.action === "home") {
+    department(null);
+    window.scrollTo({ top: 0, behavior: "instant" });
+    addChatMessage("Back on the Switchyard landing page.");
+  } else if (result.action === "clarify") {
+    const choices = Array.isArray(result.choices) ? [...new Set(result.choices)].filter((value) => categoryKeys.includes(value)) : [];
+    addChatMessage(result.reply, {
+      actions: choices.map((category) => ({
+        label: categoryNames[category], run: () => submitChat("Open " + categoryNames[category].toLowerCase())
+      }))
+    });
+  } else {
+    const cited = Array.isArray(result.sourceIds) ? result.sourceIds : [];
+    addChatMessage(result.reply, { sources: allProducts.filter((item) => cited.includes(item.id) && item.source)
+      .map((item) => ({ label: item.sourceLabel, url: item.source })) });
+  }
+}
+
+async function submitChat(raw) {
+  const text = raw.trim();
+  if (!text || chatPending) return;
+  const history = chatHistory.slice(-8);
+  chatInput.value = "";
+  addChatMessage(text, { user: true });
+  const mode = $("#shopChatMode");
+  mode.hidden = false;
+  if (location.protocol === "file:") {
+    mode.textContent = "Local catalog mode";
+    respondLocally(text);
+    return;
+  }
+  const feedback = $("#shopChatStatus");
+  const send = $("#shopChatForm button[type=submit]");
+  chatPending = true;
+  send.disabled = true;
+  feedback.textContent = "Finding the best match…";
+  feedback.hidden = false;
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text, history, context: storefrontContext() }),
+      signal: AbortSignal.timeout(21_000)
+    });
+    if (!response.ok) throw new Error("AI unavailable");
+    handleAIReply(await response.json());
+    mode.textContent = "AI shopping assistant";
+  } catch {
+    mode.textContent = "Local catalog mode";
+    addChatMessage("AI is unavailable right now. I’ll use the local catalog for this request.", { record: false });
+    respondLocally(text);
+  } finally {
+    feedback.hidden = true;
+    send.disabled = false;
+    chatPending = false;
   }
 }
 
