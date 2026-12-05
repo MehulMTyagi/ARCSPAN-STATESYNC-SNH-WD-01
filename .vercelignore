@@ -1,5 +1,6 @@
 .git/
 .vercel/
+.env*
 img.zip
 AGENTS.md
 HACKATHON-DEMO.md
