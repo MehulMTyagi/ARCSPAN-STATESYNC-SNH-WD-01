@@ -567,6 +567,7 @@ const manufacturerCatalog = {
         "Birch/Mountain Trail",
         "Black/Black/Black"
       ],
+      "colorLabels": ["Cream / Brown", "Triple Black"],
       "sizes": [
         7.0,
         7.5,
@@ -652,6 +653,7 @@ const manufacturerCatalog = {
         "Black/Orange Pop/Coral",
         "White/Black/Safety Yellow"
       ],
+      "colorLabels": ["Black / Orange / Coral", "White / Black / Neon Yellow"],
       "sizes": [
         7.0,
         7.5,
@@ -734,6 +736,7 @@ const manufacturerCatalog = {
         "Light Gray",
         "Green Milieu/Sea Pine/Gray"
       ],
+      "colorLabels": ["Light Grey / Black", "Seafoam Green / Grey"],
       "sizes": [
         5.0,
         5.5,
@@ -833,6 +836,7 @@ const manufacturerCatalog = {
         "Dark Shadow",
         "Chocolate Torte/Silver"
       ],
+      "colorLabels": ["Charcoal Grey / Orange", "Chocolate Brown / Silver"],
       "sizes": [
         7.0,
         7.5,
@@ -923,6 +927,7 @@ const manufacturerCatalog = {
         "Black/Turbulence",
         "Shopping Bag/Gull Gray"
       ],
+      "colorLabels": ["Black / Lime Green", "Brown / Grey"],
       "sizes": [
         7.0,
         7.5,
@@ -1010,6 +1015,7 @@ const manufacturerCatalog = {
         "Plaza Taupe/Fungi",
         "Dark Olive/Black"
       ],
+      "colorLabels": ["Taupe / Beige", "Olive Green / Orange"],
       "sizes": [
         5.0,
         5.5,
@@ -1108,6 +1114,7 @@ const manufacturerCatalog = {
         "White/Black/Sonic Blue",
         "White/Silver/White"
       ],
+      "colorLabels": ["Blue / Lime Green", "White / Silver"],
       "sizes": [
         7.0,
         7.5,
@@ -1189,6 +1196,7 @@ const manufacturerCatalog = {
         "White/Fiery Coral",
         "White/Sonic Blue"
       ],
+      "colorLabels": ["White / Coral", "White / Blue / Teal"],
       "sizes": [
         7.0,
         7.5,
@@ -1275,6 +1283,7 @@ const manufacturerCatalog = {
         "Taupe",
         "Ultimate Grey/Silver"
       ],
+      "colorLabels": ["Sage Green / Taupe / Orange", "Silver Grey / Blue"],
       "sizes": [
         5.0,
         5.5,
@@ -1372,6 +1381,7 @@ const manufacturerCatalog = {
         "Plaza Taupe/Cloud Cream",
         "Agave Green/Flint Grey"
       ],
+      "colorLabels": ["Taupe / Cream", "Sage Green / Grey"],
       "sizes": [
         7.0,
         7.5,
@@ -1456,10 +1466,12 @@ const featured = [
       {
         code: "black",
         img: "./img/air.png",
+        label: "Black",
       },
       {
         code: "darkblue",
         img: "./img/air2.png",
+        label: "Navy Blue",
       },
     ],
   },
@@ -1471,10 +1483,12 @@ const featured = [
       {
         code: "lightgray",
         img: "./img/jordan.png",
+        label: "Grey / Black / Coral",
       },
       {
         code: "green",
         img: "./img/jordan2.png",
+        label: "Green / Navy Blue",
       },
     ],
   },
@@ -1486,10 +1500,12 @@ const featured = [
       {
         code: "lightgray",
         img: "./img/blazer.png",
+        label: "White / Black",
       },
       {
         code: "green",
         img: "./img/blazer2.png",
+        label: "Green / White",
       },
     ],
   },
@@ -1501,10 +1517,12 @@ const featured = [
       {
         code: "black",
         img: "./img/crater.png",
+        label: "Black / White",
       },
       {
         code: "lightgray",
         img: "./img/crater2.png",
+        label: "Light Grey / Neon Green / Orange",
       },
     ],
   },
@@ -1516,10 +1534,12 @@ const featured = [
       {
         code: "gray",
         img: "./img/hippie.png",
+        label: "Grey / Pink / Ice Blue",
       },
       {
         code: "black",
         img: "./img/hippie2.png",
+        label: "Black / Grey",
       },
     ],
   },
@@ -1534,7 +1554,8 @@ const legacyDetails = [
 ];
 const originalProducts = featured.map((product, index) => ({
   id: String(product.id), name: product.title, price: product.price, brand: index === 1 ? "Jordan" : "Nike",
-  img: product.colors[0].img, colors: product.colors.map(({ code }) => ({ darkblue: "Navy", lightgray: "Light grey" }[code] || code[0].toUpperCase() + code.slice(1))),
+  img: product.colors[0].img, colors: product.colors.map(({ code }) => code),
+  colorLabels: product.colors.map(({ label }) => label),
   variants: product.colors.map(({ img }) => img), sizes: [42, 43, 44], sizeSystem: "EU",
   design: legacyDetails[index].design, fit: legacyDetails[index].fit, details: {
     "Best for": legacyDetails[index].use, "Upper": legacyDetails[index].upper,

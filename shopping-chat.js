@@ -81,7 +81,7 @@ function catalogAnswer(text, plan) {
     capacity: product.capacity && product.capacity + " L",
     size: product.sizes?.length ? product.sizeSystem + " " + product.sizes.join(", ") : undefined,
     material: product.material || product.details?.Upper,
-    color: product.colors?.join(", "),
+    color: (product.colorLabels || product.colors)?.join(", "),
     fit: product.sleeve || product.fit
   };
   const aliases = {

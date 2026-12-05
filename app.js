@@ -15,7 +15,7 @@ function detect(text) {
   const ram = normalized.match(/\b(8|16|32)\s*gb(?:\s+ram)?\b/);
   const ssd = normalized.match(/\b(1\s*tb|512\s*gb)\s*(?:ssd|storage)\b|\b(1\s*tb)\b/);
   const capacity = normalized.match(/\b(18|24|32)\s*(?:l\b|lit[er]+s?\b)/);
-  const color = normalized.match(/\b(black|navy|grey|gray|green|olive|sand|brown)\b/);
+  const color = normalized.match(/\b(black|white|navy|blue|grey|gray|green|olive|sand|brown|cream|beige|taupe|silver|pink|red|orange|coral|yellow|teal|lime|charcoal|seafoam|sage)\b/);
   const brand = normalized.match(/\b(altra|nike|jordan)\b/);
   const comparison = /\b(compare|comparison|side[- ]by[- ]side)\b/.test(normalized);
   const portability = /\b(lightweight|ultralight|portable|lighter|lightest|easy to carry|low weight)\b/.test(normalized);
@@ -46,7 +46,7 @@ const money = (p) => p.source ? "₹" + p.price.toLocaleString("en-IN") : "$" + 
 const dataKey = "sneakers-webmorph-layout";
 let preferences = {};
 try { preferences = JSON.parse(localStorage.getItem(dataKey)) || {}; } catch {}
-let view = { category: null, filters: {}, quick: false, standard: false, laptopMode: "compare" };
+let view = { category: null, filters: {}, quick: false, standard: false, laptopMode: "browse" };
 let previous = null;
 let visible = originalProducts;
 let index = 0;
@@ -64,6 +64,16 @@ function button(label, attrs) {
 }
 function imagePath(file) {
   return file?.startsWith("./") ? file : "./img/" + file;
+}
+function productColorLabel(product, name) {
+  return product.colorLabels?.[product.colors.indexOf(name)] || name;
+}
+function matchesProductColor(product, name, query) {
+  if (!query) return true;
+  const colorWords = (value) => value.toLowerCase().replace(/\bgray\b/g, "grey").match(/[a-z]+/g) || [];
+  const words = [...colorWords(productColorLabel(product, name)), ...colorWords(name)];
+  const terms = colorWords(query);
+  return terms.length > 0 && terms.every((word) => words.includes(word));
 }
 function status(text) {
   $("#shoppingStatus").textContent = text;
@@ -92,7 +102,7 @@ function department(category, request = null, productId = null, followUp = false
     category, filters: applied,
     quick: Boolean(request?.quick || (followUp && !request?.laptopMode && view.quick)),
     standard: Boolean(preferences[category]) && !request?.laptopMode,
-    laptopMode: category === "laptop" ? request?.laptopMode || (followUp ? view.laptopMode : "compare") : "compare",
+    laptopMode: category === "laptop" ? request?.laptopMode || (followUp ? view.laptopMode : "browse") : "browse",
     rank: request?.rank || (followUp ? view.rank : null),
     portability: Boolean(request?.portability || (followUp && !request?.laptopMode && view.portability))
   };
@@ -104,7 +114,7 @@ function matchingProducts() {
   if (!view.category) return [];
   const f = view.filters;
   const matches = products[view.category].filter((p) => {
-    const matchingColors = p.colors?.filter((name) => !f.color || name.toLowerCase().includes(f.color.toLowerCase())) || [];
+    const matchingColors = p.colors?.filter((name) => matchesProductColor(p, name, f.color)) || [];
     let sizeMatches = !f.size;
     if (!sizeMatches && (f.sizeSystem || "US") === (p.sizeSystem === "EU" ? "EU" : "US")) {
       sizeMatches = p.sizesByColor
@@ -139,7 +149,7 @@ function isPortableView() {
 function renderNavigation() {
   const links = {
     laptop: isPortableView() ? [["laptopResults", "Lightweight shortlist"], ["product", "Key specifications"]]
-      : [["laptopResults", "Compare"], ["product", "Specifications"], ["performance", "Performance"]],
+      : [...(view.laptopMode === "compare" ? [["laptopResults", "Compare"]] : []), ["product", "Specifications"], ["performance", "Performance"]],
     bag: [["product", "Capacity & design"], ["packing", "What fits"]],
     shoe: [["product", "Fit & sizes"], ["variants", "Colors & sizes"]]
   };
@@ -152,7 +162,9 @@ function renderNavigation() {
   sections.hidden = !view.category || !visible.length;
   sections.innerHTML = sections.hidden ? "" : (
     (view.standard ? [["product", "Product details"]] : links[view.category].filter(([id]) => !view.quick || !["packing", "performance"].includes(id)))
-    .map(([id,label]) => '<a class="shopSection" href="#' + id + '">' + label + '</a>').join("")
+    .map(([id,label]) => '<a class="shopSection" href="#' + id + '">' + label + '</a>').join("") +
+    (view.category === "laptop" && (view.standard || view.laptopMode === "browse") && visible.length > 1
+      ? button("Compare specs", 'class="compareEntry" data-laptop-mode="compare"') : "")
   );
   document.querySelectorAll(".departmentNav [data-department]").forEach((control) =>
     control.setAttribute("aria-pressed", String(control.dataset.department === view.category)));
@@ -215,6 +227,7 @@ function laptopReason() {
   const filters = view.filters;
   const budget = filters.budget ? " within " + money({ price: Number(filters.budget), source: true }) : "";
   const workload = filters.use === "Coding & work" ? " coding laptops" : filters.use ? " laptops for " + filters.use.toLowerCase() : " laptops";
+  if (view.laptopMode === "browse") return "Showing" + workload + budget + ".";
   return isPortableView()
     ? "Showing the lightest" + workload + budget + " first for a quicker choice."
     : "Showing" + workload + budget + " side by side" +
@@ -224,16 +237,18 @@ function laptopReason() {
 }
 function renderLaptopWorkflow(product) {
   const container = $("#laptopWorkflow");
-  container.hidden = view.category !== "laptop" || !product;
-  if (container.hidden) return;
   const modes = $("#laptopModes");
+  const results = $("#laptopResults");
+  container.hidden = view.category !== "laptop" || !product || view.standard || view.laptopMode === "browse";
+  if (container.hidden) {
+    modes.replaceChildren();
+    results.replaceChildren();
+    return;
+  }
   $("#laptopReason").textContent = laptopReason();
   modes.innerHTML = button("Compare specs", 'class="workflowButton" data-laptop-mode="compare" aria-pressed="' + (!view.standard && view.laptopMode === "compare") + '"') +
     button("Lightweight picks", 'class="workflowButton" data-laptop-mode="portable" aria-pressed="' + isPortableView() + '"') +
     (previous ? button("Undo", 'class="workflowButton" data-action="undo"') : "");
-  const results = $("#laptopResults");
-  results.hidden = view.standard;
-  if (view.standard) { results.replaceChildren(); return; }
   if (!isPortableView()) { results.innerHTML = laptopComparison(product); return; }
   results.innerHTML = '<section class="portableList" aria-labelledby="shortlist-title"><h2 id="shortlist-title">Lightweight shortlist</h2><ol>' +
     matchingProducts().slice(0,3).map((item) => '<li><div><strong>' + esc(item.name) +
@@ -314,7 +329,7 @@ function renderHighlights(p) {
       [["↔", "Weight", p.weight], ["▤", "Memory", p.ram + " GB"], ["▣", "SSD storage", p.ssd === 1024 ? "1 TB" : p.ssd + " GB"], ["◫", "Battery capacity", p.battery]] :
       [["▦", "Processor", p.cpu], ["▤", "Memory", p.ram + " GB"], ["▣", "SSD storage", p.ssd === 1024 ? "1 TB" : p.ssd + " GB"], ["◫", "Battery capacity", p.battery]],
     bag: () => [["▣", "Capacity", p.capacity + " L"], ["↔", "Laptop fit", p.sleeve], ["▦", "Organization", p.pockets], ["◇", "Design", p.design]],
-    shoe: () => [["◇", "Brand", p.brand], ["↔", size ? "Selected size" : "Available sizes", sizeValue], ["◉", "Color", color], ["▦", "Best for", p.details?.["Best for"] || p.design]]
+    shoe: () => [["◇", "Brand", p.brand], ["↔", size ? "Selected size" : "Available sizes", sizeValue], ["◉", "Color", productColorLabel(p, color)], ["▦", "Best for", p.details?.["Best for"] || p.design]]
   };
   highlights.setAttribute("aria-label", p.name + " key details");
   highlights.innerHTML = details[view.category]().map(([icon, label, value]) =>
@@ -327,8 +342,8 @@ function variants(p) {
   colorGroup.hidden = !p.colors?.length;
   sizeGroup.hidden = !p.sizes?.length;
   colorGroup.innerHTML = (p.colors || []).map((name, n) => view.category
-    ? button(name, 'data-color-index="' + n + '" aria-pressed="' + (color === name) + '"')
-    : '<button class="color" type="button" data-color-index="' + n + '" aria-label="' + esc(name) + '" aria-pressed="' + (color === name) + '" style="background-color:' + esc(name) + '"></button>'
+    ? button(productColorLabel(p, name), 'data-color-index="' + n + '" aria-pressed="' + (color === name) + '"')
+    : '<button class="color" type="button" data-color-index="' + n + '" aria-label="' + esc(productColorLabel(p, name)) + '" aria-pressed="' + (color === name) + '" style="background-color:' + esc(name) + '"></button>'
   ).join("");
   const available = p.sizesByColor?.[color] || p.sizes || [];
   sizeGroup.innerHTML = available.map((n) => button(view.category ? (p.sizeSystem === "EU" ? "EU " : "US ") + n : n,
@@ -343,7 +358,7 @@ function renderCurrent(reset) {
   }
   if (reset) {
     const f = view.filters;
-    color = p.colors?.find((name) => (!f.color || name.toLowerCase().includes(f.color.toLowerCase())) &&
+    color = p.colors?.find((name) => matchesProductColor(p, name, f.color) &&
       (!f.size || !p.sizesByColor || p.sizesByColor[name]?.includes(Number(f.size)))) || p.colors?.[0];
     size = (f.sizeSystem || "US") === (p.sizeSystem === "EU" ? "EU" : "US") &&
       (p.sizesByColor?.[color] || p.sizes)?.includes(Number(f.size)) ? Number(f.size) : null;
@@ -458,8 +473,10 @@ document.addEventListener("click", (event) => {
   } else if (laptopMode) {
     savePreviousView();
     view = { ...view, laptopMode, quick: false, standard: false, portability: false, rank: null };
-    rebuild();
-    $('#laptopModes [data-laptop-mode="' + laptopMode + '"]')?.focus({ preventScroll: true });
+    rebuild(p?.id);
+    const currentMode = $('#laptopModes [data-laptop-mode="' + laptopMode + '"]');
+    currentMode?.focus({ preventScroll: true });
+    if (control.classList.contains("compareEntry")) $("#laptopWorkflow").scrollIntoView();
   }
   else if (control.matches(".productButton")) {
     $(".payment").style.display = "flex";
