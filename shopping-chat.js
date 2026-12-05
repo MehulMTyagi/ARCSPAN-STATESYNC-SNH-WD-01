@@ -65,7 +65,7 @@ function setChatOpen(open) {
 function catalogAnswer(text, plan) {
   const question = /\b(?:what|which|how|does|is|can it|tell me about|details for)\b/i;
   const topic = /\b(price|cost|ram|memory|storage|ssd|weight|weigh|battery|ports?|capac\w*|size|materials?|colors?|colours?|fit)\b/i;
-  if (!question.test(text) || !topic.test(text)) return null;
+  if (!question.test(text) || (!topic.test(text) && !plan.intent.detailFields.length)) return null;
   const named = allProducts.find((item) => text.toLowerCase().includes(item.name.toLowerCase()));
   const refersToSelected = /\b(this|it|current|selected)\b/i.test(text);
   if (!named && !refersToSelected && (plan.intent.choices.length || plan.intent.laptopMode)) return null;
@@ -91,6 +91,11 @@ function catalogAnswer(text, plan) {
   };
   const facts = Object.entries(aliases).filter(([field, pattern]) => catalog[field] && pattern.test(text))
     .map(([field]) => field[0].toUpperCase() + field.slice(1) + ": " + catalog[field]);
+  for (const field of plan.intent.detailFields) {
+    if (field in aliases) continue;
+    const row = productFactRows(product)[field];
+    if (row?.[2]) facts.push(row[1] + ": " + row[2]);
+  }
   return { product, facts };
 }
 
@@ -98,6 +103,7 @@ function summarizeLayout() {
   if (laptopLayout() === "quick" && !visible.length) return laptopReason() + " No laptops match the current filters.";
   if (!visible.length) return "I couldn’t find a match in " + categoryNames[view.category] + ". Try a higher budget or say “show all”.";
   const count = visible.length + (visible.length === 1 ? " match" : " matches");
+  if (view.detailFields?.length && laptopLayout() !== "quick") return "Requested details are at the top of the storefront. " + count + ".";
   if (!view.standard && view.category === "laptop") return laptopReason() + " " + count + ".";
   if (view.category === "bag") return "I opened Bags with capacity, compartments and laptop fit up front. " + count + ".";
   if (view.category === "shoe") return "I opened Shoes with product names, available sizes and colors. " + count + ".";
@@ -153,6 +159,7 @@ function respondLocally(text) {
   }
   const facts = catalogAnswer(text, plan);
   if (facts) {
+    focusProductDetails(facts.product, plan.intent.detailFields);
     addChatMessage(facts.product.name + "\n" + (facts.facts.length ? facts.facts.join("\n") : "The demo catalog doesn’t list that detail."), {
       sources: facts.product.source ? [{ label: facts.product.sourceLabel, url: facts.product.source }] : []
     });
@@ -178,6 +185,11 @@ function storefrontContext() {
     mode: view.category === "laptop" ? (view.standard ? "standard" : view.laptopMode) : null, readable: view.readable, filters };
 }
 
+function focusProductDetails(product, fields) {
+  if (!product || !fields.length) return;
+  const category = categoryKeys.find(key => products[key].includes(product));
+  department(category, { detailFields:fields, laptopMode:laptopLayout() === "quick" ? "browse" : null }, product.id, view.category === category);
+}
 function handleAIReply(result, message = "") {
   if (!result || typeof result.reply !== "string" || !["answer", "shop", "clarify", "undo", "home", "layout"].includes(result.action)) {
     throw new Error("Invalid AI shopping reply");
@@ -186,19 +198,21 @@ function handleAIReply(result, message = "") {
     addChatMessage("Which matters most for this request: browsing, comparing options, or buying quickly?");
     return;
   }
+  const parsed = detect(message);
+  const fields = [...new Set([...parsed.detailFields, ...(Array.isArray(result.detailFields) ?
+    result.detailFields.filter(field => Object.hasOwn(detailTerms, field)) : [])])];
   if (result.action === "shop") {
     const category = result.category;
     if (!categoryKeys.includes(category)) throw new Error("Unknown shopping category");
     const f = result.filters || {};
     const hints = WebMorph.validateHints(result.components);
-    const parsed = detect(message);
     const signals = [...new Set([...hints, ...parsed.signals])];
     const selected = products[category].find((product) => product.id === result.productId);
-    const laptopMode = laptopModes.includes(result.mode) ? result.mode : null;
+    const laptopMode = category === "laptop" && parsed.laptopMode && (!result.mode || result.mode === "browse") ? parsed.laptopMode : laptopModes.includes(result.mode) ? result.mode : null;
     department(category, {
-      signals, hints, budget: f.budget, ram: f.ram, ssd: f.ssd, capacity: f.capacity, sleeve: f.sleeve,
+      signals, hints, detailFields:fields, budget: f.budget, ram: f.ram, ssd: f.ssd, capacity: f.capacity, sleeve: f.sleeve,
       size: f.size, sizeSystem: f.sizeSystem, color: f.color, brand: f.brand, laptopMode, rank: result.rank,
-      laptopUse: f.use, bagUse: f.use, shoeUse: f.use, quick: result.quick === true,
+      laptopUse: f.use || parsed.laptopUse, bagUse: f.use || parsed.bagUse, shoeUse: f.use || parsed.shoeUse, quick: result.quick === true,
       readable: typeof result.readable === "boolean" ? result.readable : undefined
     }, selected?.id, result.preserveFilters === true && view.category === category);
     announceChatLayout(category, result.reply);
@@ -221,6 +235,11 @@ function handleAIReply(result, message = "") {
     });
   } else {
     const cited = Array.isArray(result.sourceIds) ? result.sourceIds : [];
+    const departmentChoice = parsed.choices.length === 1 ? parsed.choices[0] : result.category;
+    const current = visible[index];
+    const target = parsed.product || allProducts.find(item => item.id === result.productId) ||
+      (categoryKeys.includes(departmentChoice) && departmentChoice !== view.category ? products[departmentChoice][0] : current);
+    focusProductDetails(target, fields);
     addChatMessage(result.reply, { sources: allProducts.filter((item) => cited.includes(item.id) && item.source)
       .map((item) => ({ label: item.sourceLabel, url: item.source })) });
   }

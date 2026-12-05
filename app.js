@@ -24,10 +24,13 @@ function detect(text) {
   const quick = /\b(quick(?:ly)?|urgent(?:ly)?|in a hurry|asap|right now|today)\b/.test(normalized);
   const coding = /\b(coding|programming|developer|software development|compiling|compiler|virtual machines?)\b/.test(normalized);
   const gaming = /\b(gaming|games|esports|video editing|creative)\b/.test(normalized);
+  const study = /\b(study|studying|student|college|school|office|documents|office work)\b/.test(normalized);
+  const detailFields = Object.entries(detailTerms).map(([field, pattern]) => ({ field, position: normalized.search(pattern) }))
+    .filter(match => match.position >= 0).sort((first, second) => first.position - second.position).map(match => match.field);
   const readable = /\b(larger? text|big(?:ger)? text|text (?:larger|bigger)|easier to read|low vision)\b/.test(normalized) ? true
     : /\b(normal text|default text|smaller text|text smaller)\b/.test(normalized) ? false : undefined;
   return {
-    choices, product, quick, readable,
+    choices, product, quick, readable, detailFields,
     signals: [coding && "work", gaming && "gaming", portability && "portable", comparison && "compare", quick && "quick", budget && "budget", (bag && (capacity || /pack|carry|fits?|sleeve/.test(normalized))) && "packing", (size || color || /\bfit\b/.test(normalized)) && "fit"].filter(Boolean),
     laptopMode: comparison ? "compare" : portability ? "portable" : quick ? "quick" : coding ? "work" : gaming ? "gaming" : "",
     portability,
@@ -37,8 +40,9 @@ function detect(text) {
     capacity: capacity?.[1] || "",
     color: color ? (color[1] === "gray" ? "Grey" : color[1][0].toUpperCase() + color[1].slice(1)) : "",
     brand: brand ? brand[1][0].toUpperCase() + brand[1].slice(1) : "",
-    laptopUse: coding || /\bwork\b/.test(normalized) ? "Coding & work" : gaming ? "Gaming & creative" : /\b(student|study|college)\b/.test(normalized) ? "Study & everyday" : "",
+    laptopUse: gaming ? "Gaming & creative" : study && !coding ? "Study & everyday" : coding || /\bwork\b/.test(normalized) ? "Coding & work" : "",
     bagUse: /\b(travel|weekend|carry.on|trip)\b/.test(normalized) ? "Travel" : /\b(commute|everyday|work|school)\b/.test(normalized) ? "Everyday" : "",
+    shoeUse: /\btrail\b/.test(normalized) ? "Trail" : /\broad\b/.test(normalized) ? "Road" : /\bracing\b/.test(normalized) ? "Racing" : "",
     sleeve: /\b16[- ]?inch\b/.test(normalized) ? "16" : /\b15(?:\.6)?[- ]?inch\b/.test(normalized) ? "15.6" : /\b14[- ]?inch\b/.test(normalized) ? "14" : ""
   };
 }
@@ -58,7 +62,7 @@ const dataKey = "sneakers-webmorph-layout";
 let preferences = {};
 try { preferences = JSON.parse(localStorage.getItem(dataKey)) || {}; } catch {}
 if (!preferences || Array.isArray(preferences) || typeof preferences !== "object") preferences = {};
-/** @type {{ category:string|null, filters:Record<string,string|number>, quick:boolean, standard:boolean, laptopMode:string, readable:boolean, rank?:string, signals?:string[], hints?:string[], portability?:boolean }} */
+/** @type {{ category:string|null, filters:Record<string,string|number>, quick:boolean, standard:boolean, laptopMode:string, readable:boolean, rank?:string, signals?:string[], hints?:string[], detailFields?:string[], portability?:boolean }} */
 let view = { category: null, filters: {}, quick: false, standard: false, laptopMode: "browse", readable: Boolean(preferences.readable) };
 let previous = null;
 let visible = originalProducts;
@@ -125,6 +129,7 @@ function department(category, request = null, productId = null, followUp = false
     category === "bag" && (applied.capacity || applied.sleeve || applied.use) && "packing"].filter(id => id && id !== "browse"))]);
   view = {
     category, filters: applied, signals, hints: request?.hints || [],
+    detailFields: request?.detailFields?.length ? request.detailFields : followUp ? view.detailFields : [],
     quick: category === "laptop" ? signals.includes("quick") : Boolean(request?.quick || (followUp && view.quick)),
     readable: request?.readable ?? view.readable,
     standard, laptopMode,
@@ -231,7 +236,10 @@ function rebuild(id) {
   document.body.dataset.density = view.readable ? "readable" : view.quick || narrowComparison.matches ? "compact" : "normal";
   $(".slider").hidden = !visible.length || laptopLayout() === "quick";
   $("#product").hidden = !visible.length || laptopLayout() === "quick";
+  if (layoutPlan.length || view.detailFields?.length || view.filters.use === "Study & everyday") $("#laptopWorkflow").before(highlights);
+  else $(".slider").after(highlights);
   renderNavigation();
+  if (layoutPlan.length) $("#laptopWorkflow").before(highlights);
   configureSlides();
   renderLayoutOptions();
   renderCurrent(true);
@@ -299,7 +307,7 @@ function travelList() {
 function workloadList(gaming) {
   return '<section class="workPicks"><h2>' + (gaming ? "Graphics & display picks" : "Programming picks") + '</h2><ul>' +
       visible.slice(0,3).map((item) => '<li><h3>' + esc(item.name) + '</h3>' +
-        specs(gaming ? [["Graphics", item.gpu], ["Display", item.screen], ["Processor", item.cpu]] :
+        specs(gaming ? [["Processor", item.cpu], ["GPU", item.gpu], ["RAM", item.ram + " GB"], ["SSD", item.ssd + " GB"]] :
           [["Processor", item.cpu], ["Memory", item.ram + " GB"], ["SSD", item.ssd + " GB"]]) +
         detailsButton(item, gaming ? "View graphics details" : "View development specs") + '</li>').join("") + '</ul></section>';
 }
@@ -335,7 +343,7 @@ function adaptiveDetails(p) {
     const detailSections = {
       portable: ["travelDetails", "Ports & connectivity", [["Weight",p.weight],["Battery capacity",p.battery],["Ports",p.ports],["Connectivity",p.wireless]]],
       work: ["developmentDetails", "Development specs", [["Processor",p.cpu],["Memory",p.ram + " GB"],["SSD storage",p.ssd + " GB"],["Operating system",p.os],["Ports",p.ports]]],
-      gaming: ["graphicsDetails", "Graphics & display", [["Graphics",p.gpu],["Display",p.screen],["Processor",p.cpu],["Memory",p.ram + " GB"]]]
+      gaming: ["graphicsDetails", "Graphics & display", [["Processor",p.cpu],["GPU",p.gpu],["RAM",p.ram + " GB"],["SSD storage",p.ssd + " GB"],["Display",p.screen]]]
     };
     const sections = layoutPlan.map(panel => detailSections[panel.id]).filter(Boolean);
     if (!sections.length) sections.push(["performance","Performance & buying details",
@@ -390,6 +398,31 @@ function renderDepartmentGuide(p) {
       '<div class="shoeEdit">' + sneakers.map((item) => pickCard("shoe", item, item.design)).join("") + '</div></div>';
   }
 }
+const detailTerms = {
+  capacity: /\b(capacity|volume|lit(?:re|er)s?)\b/, design: /\b(design|style|silhouette)\b/,
+  type: /\b(?:type|kind) of (?:bag|shoe|backpack)|\b(?:bag|shoe) type\b/,
+  material: /\b(materials?|fabric|construction|upper|made (?:of|from))\b/,
+  fit: /\b(fit|sleeve|fits)\b/, organization: /\b(pockets?|compartments?|organization)\b/,
+  size: /\b(sizes?|sizing)\b/, color: /\b(colou?rs?|colou?rways?)\b/, brand: /\bbrand\b/,
+  use: /\b(best for|use case|intended use)\b/, weight: /\b(weight|weighs?)\b/,
+  battery: /\bbatter(?:y|ies)\b/, ports: /\b(ports?|connectivity|usb-c|hdmi)\b/,
+  display: /\b(display|screen)\b/, processor: /\b(processor|cpu)\b/,
+  graphics: /\b(graphics|gpu)\b/, memory: /\b(memory|ram)\b/, storage: /\b(storage|ssd)\b/
+};
+function productFactRows(p) {
+  return {
+    capacity: ["▣", "Capacity", p.capacity && p.capacity + " L"], design: ["◇", "Design", p.design],
+    type: ["▦", "Type", p.design && (p.design.match(/backpack|daypack|sling|duffel|tote|sneaker|trainer|high-top|low-top/i)?.[0] || p.design)],
+    material: ["▤", p.details ? "Upper material" : "Material", p.material || p.details?.Upper],
+    fit: ["↔", p.sleeve ? "Laptop fit" : "Fit", p.sleeve || p.fit],
+    organization: ["▦", "Organization", p.pockets], size: ["↔", "Available sizes", p.sizes?.length && p.sizeSystem + " " + p.sizes.join(", ")],
+    color: ["◉", "Color", (p.colorLabels || p.colors)?.join(", ")], brand: ["◇", "Brand", p.brand],
+    use: ["▦", "Best for", p.details?.["Best for"] || p.use || p.design],
+    weight: ["↔", "Weight", p.weight], battery: ["◫", "Battery capacity", p.battery], ports: ["▦", "Ports", p.ports],
+    display: ["▣", "Display", p.screen], processor: ["▦", "Processor", p.cpu], graphics: ["◫", "GPU", p.gpu],
+    memory: ["▤", "RAM", p.ram && p.ram + " GB"], storage: ["▣", "SSD storage", p.ssd && (p.ssd === 1024 ? "1 TB" : p.ssd + " GB")]
+  };
+}
 function renderHighlights(p) {
   if (!view.category) {
     highlights.hidden = true;
@@ -403,16 +436,22 @@ function renderHighlights(p) {
   const sizeValue = size ? sizeLabel + " " + size : sizes.length > 4
     ? sizeLabel + " " + sizes[0] + "–" + sizes.at(-1) + " · " + sizes.length + " options"
     : sizes.length ? sizeLabel + " " + sizes.join(", ") : "See official size guide";
-  const details = {
-    laptop: () => isPortableView() ?
-      [["↔", "Weight", p.weight], ["◫", "Battery capacity", p.battery], ["▣", "Display", p.screen], ["◇", "Demo price", money(p)]] :
-      laptopLayout() === "gaming" ? [["▦", "Graphics", p.gpu], ["▣", "Display", p.screen], ["▤", "Processor", p.cpu], ["↔", "Memory", p.ram + " GB"]] :
-      [["▦", "Processor", p.cpu], ["▤", "Memory", p.ram + " GB"], ["▣", "SSD storage", p.ssd === 1024 ? "1 TB" : p.ssd + " GB"], ["◫", "Battery capacity", p.battery]],
-    bag: () => [["▣", "Capacity", p.capacity + " L"], ["↔", "Laptop fit", p.sleeve], ["▦", "Organization", p.pockets], ["◇", "Design", p.design]],
-    shoe: () => [["◇", "Brand", p.brand], ["↔", size ? "Selected size" : "Available sizes", sizeValue], ["◉", "Color", productColorLabel(p, color)], ["▦", "Best for", p.details?.["Best for"] || p.design]]
+  const requested = view.standard ? [] : view.detailFields || [];
+  const laptopGoal = isPortableView() ? "travel" : laptopLayout() === "gaming" || p.use === "Gaming & creative" && view.filters.use ? "gaming"
+    : view.filters.use === "Study & everyday" ? "study" : "default";
+  const laptopDefaults = {
+    travel: ["weight", "battery", "ports", "display"],
+    gaming: ["processor", "graphics", "memory", "storage"],
+    study: ["weight", "display", "ports", "battery"],
+    default: ["processor", "memory", "storage", "battery"]
   };
+  const defaults = { laptop: laptopDefaults[laptopGoal], bag: ["capacity", "fit", "design", "material"], shoe: ["brand", "size", "color", "use"] };
+  const values = productFactRows(p);
+  if (values.size) values.size = ["↔", size ? "Selected size" : "Available sizes", sizeValue];
+  if (values.color && color) values.color = ["◉", "Color", productColorLabel(p, color)];
+  const rows = [...new Set([...requested, ...defaults[view.category]])].map(key => values[key]).filter(row => row?.[2]).slice(0, 4);
   highlights.setAttribute("aria-label", p.name + " key details");
-  highlights.innerHTML = details[view.category]().map(([icon, label, value]) =>
+  highlights.innerHTML = rows.map(([icon, label, value]) =>
     '<div class="feature"><span class="featureGlyph" aria-hidden="true">' + icon + '</span><span class="featureTitle">' +
     esc(label) + '</span><span class="featureDesc">' + esc(value) + '</span></div>').join("");
 }
@@ -494,7 +533,8 @@ function moveTo(next) {
 function planShoppingGoal(query) {
   const intent = detect(query);
   const detail = intent.quick || intent.budget || intent.ram || intent.ssd || intent.size || intent.capacity ||
-    intent.color || intent.brand || intent.readable !== undefined || (view.category === "laptop" && (intent.laptopMode || intent.rank));
+    intent.color || intent.brand || intent.detailFields.length || intent.readable !== undefined ||
+    (view.category === "laptop" && (intent.laptopMode || intent.rank || intent.laptopUse));
   const contextual = Boolean(view.category && detail && !intent.choices.length);
   const sameCategory = intent.choices.length === 1 && intent.choices[0] === view.category;
   const continuation = /\b(?:make it|make these|instead|keep my budget|same budget|this one|these options)\b/i.test(query);

@@ -172,3 +172,49 @@ test("an uncertain model decision asks for clarification before changing the vie
   await expect(page.locator("#shopChatLog")).toContainText("Which matters most");
   await expect(page.locator("#storeHome")).toBeVisible();
 });
+
+test("the highlights strip changes facts with shopping intent and requested attributes", async ({page}) => {
+  const labels = () => page.locator("#productHighlights .featureTitle").allTextContents();
+  await search(page, "Travel friendly laptop");
+  expect(await labels()).toEqual(["Weight", "Battery capacity", "Ports", "Display"]);
+  await search(page, "Gaming laptop");
+  expect(await labels()).toEqual(["Processor", "GPU", "RAM", "SSD storage"]);
+  await search(page, "Laptop for study and office");
+  expect(await labels()).toEqual(["Weight", "Display", "Ports", "Battery capacity"]);
+  await search(page, "Bag capacity, design, type of bag and material");
+  expect(await labels()).toEqual(["Capacity", "Design", "Type", "Material"]);
+  await search(page, "Shoes by size, color, design and upper material");
+  expect(await labels()).toEqual(["Available sizes", "Color", "Design", "Upper material"]);
+});
+test("an attribute question in chat promotes actual catalog details", async ({page}) => {
+  await page.locator(".departmentNav [data-department=bag]").click();
+  await page.route("**/api/chat", route => route.fulfill({json:{action:"answer",reply:"Here is the listed material.",detailFields:["material"],sourceIds:[]}}));
+  await page.locator("#shopChatToggle").click();
+  await page.locator("#shopChatInput").fill("What is this bag made of?");
+  await page.locator("#shopChatInput").press("Enter");
+  await expect(page.locator("#productHighlights .featureTitle").first()).toHaveText("Material");
+  await expect(page.locator("#productHighlights .featureDesc").first()).toContainText("nylon");
+});
+
+test("changed highlights animate above the carousel and respect reduced motion", async ({page}) => {
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.evaluate(() => {
+    const original = Element.prototype.animate;
+    Element.prototype.animate = function(frames, options) {
+      if (this.id === "productHighlights") window.highlightFrames = frames;
+      return original.call(this, frames, options);
+    };
+  });
+  await search(page, "Gaming laptop");
+  const strip = page.locator("#productHighlights");
+  await expect(strip).toBeInViewport();
+  expect(await strip.evaluate(el => el.compareDocumentPosition(document.querySelector(".slider")) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+  await search(page, "Travel friendly laptop");
+  const frames = await page.evaluate(() => window.highlightFrames);
+  expect(frames[0].filter).toBe("blur(3px)");
+  expect(frames[0].opacity).toBeLessThan(frames[1].opacity);
+  expect(frames[1].transform).not.toBe(frames[2].transform);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await search(page,"Laptop for office");
+  expect(await strip.evaluate(el => el.getAnimations().length)).toBe(0);
+});

@@ -529,6 +529,8 @@ footer {
 }
 .adaptiveShop #productHighlights .feature { flex: 1; min-width: 0; }
 .adaptiveShop #productHighlights .featureDesc { overflow-wrap: anywhere; }
+#productHighlights:has(~ .slider) { padding-block: clamp(18px, 3vw, 36px); }
+#productHighlights:has(~ .slider) .featureDesc { width: min(90%, 28ch); height: auto; }
 @media (max-width: 750px) {
   .adaptiveShop #productHighlights .feature { flex: 0 0 50%; }
   .adaptiveShop #productHighlights .featureDesc { width: 85%; height: auto; min-height: 65px; }

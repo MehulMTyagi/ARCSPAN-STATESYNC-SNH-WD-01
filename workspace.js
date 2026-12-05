@@ -56,7 +56,7 @@ function panelPositions() {
     if (!element.getClientRects().length) return;
     const rect = element.getBoundingClientRect();
     const key = element.getAttribute("data-component") || element.id || "carousel";
-    positions.set(key, { top: rect.top + scrollY, element });
+    positions.set(key, { top: rect.top + scrollY, element, content: element.id === "productHighlights" ? element.textContent : "" });
   });
   return positions;
 }
@@ -75,14 +75,16 @@ function animatePanels(before) {
     const component = element.getAttribute("data-component");
     const old = before.get(component || element.id || "carousel");
     const distance = old ? old.top - positions[index] : 14;
-    const introduced = !old || (component && old.element.tagName !== element.tagName);
+    const isHighlights = element.id === "productHighlights";
+    const changedHighlights = isHighlights && old?.content !== element.textContent;
+    const introduced = !old || changedHighlights || (component && old.element.tagName !== element.tagName);
     if (!introduced && Math.abs(distance) < 2) return;
-    const offset = Math.max(-42, Math.min(42, distance));
+    const offset = Math.max(-42, Math.min(42, changedHighlights && Math.abs(distance) < 2 ? 18 : distance));
     const animation = element.animate([
-      { transform: "translateY(" + offset + "px)", opacity: introduced ? 0.18 : 0.78, filter: component ? "blur(3px)" : "none" },
-      { offset: 0.2, transform: "translateY(" + offset * 0.72 + "px)", opacity: 0.94, filter: component ? "blur(0.8px)" : "none" },
+      { transform: "translateY(" + offset + "px)", opacity: introduced ? 0.18 : 0.58, filter: component || isHighlights ? "blur(3px)" : "none" },
+      { offset: 0.2, transform: "translateY(" + offset * 0.72 + "px)", opacity: 0.94, filter: component || isHighlights ? "blur(0.8px)" : "none" },
       { transform: "translateY(0)", opacity: 1, filter: "none" }
-    ], { duration: introduced ? 390 : 440, easing: "cubic-bezier(.22,.72,.26,1)" });
+    ], { duration: introduced ? 520 : 460, easing: "cubic-bezier(.22,.72,.26,1)" });
     layoutAnimations.set(element, animation);
   });
 }
