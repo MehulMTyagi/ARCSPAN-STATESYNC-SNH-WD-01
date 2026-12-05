@@ -199,88 +199,19 @@ nav {
 }
 
 .payment {
-  width: 500px;
-  height: 500px;
-  background-color: white;
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  margin: auto;
-  padding: 10px 50px;
-  display: none;
-  flex-direction: column;
-  -webkit-box-shadow: 0px 0px 13px 2px rgba(0, 0, 0, 0.3);
-  box-shadow: 0px 0px 13px 2px rgba(0, 0, 0, 0.3);
+  box-sizing: border-box;
+  width: min(460px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  padding: 24px;
+  border: 1px solid #369e62;
+  background: white;
+  color: #111;
+  box-shadow: 0 8px 48px #0005;
 }
-
-.payTitle {
-  font-size: 20px;
-  color: lightgray;
-}
-
-label {
-  font-size: 14px;
-  font-weight: 300;
-}
-
-.payInput {
-  padding: 10px;
-  margin: 10px 0px;
-  border: none;
-  border-bottom: 1px solid gray;
-}
-
-.payInput::placeholder {
-  color: rgb(163, 163, 163);
-}
-
-.cardIcons {
-  display: flex;
-}
-
-.cardIcon {
-  margin-right: 10px;
-}
-
-.cardInfo {
-  display: flex;
-  justify-content: space-between;
-}
-
-.sm {
-  width: 30%;
-}
-
-.payButton {
-  position: absolute;
-  height: 40px;
-  bottom: -40;
-  width: 100%;
-  left: 0;
-  -webkit-box-shadow: 0px 0px 13px 2px rgba(0, 0, 0, 0.3);
-  box-shadow: 0px 0px 13px 2px rgba(0, 0, 0, 0.3);
-  background-color: #369e62;
-  color: white;
-  border: none;
-  cursor: pointer;
-}
-
-.close {
-  width: 20px;
-  height: 20px;
-  position: absolute;
-  background-color: gray;
-  color: white;
-  top: 10px;
-  right: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  padding: 2px;
-}
+.payment::backdrop { background: #000a; }
+.payment form > h2 { margin-top: 0; }
+.payment form > button { float: none; margin: 4px 8px 0 0; font: inherit; cursor: pointer; }
+.checkoutCancel { padding: 10px 18px; border: 1px solid #777; background: white; color: #111; }
 
 .productImg {
   width: 50%;
@@ -547,8 +478,6 @@ footer {
 .compareScroll caption { text-align: left; font-weight: bold; font-size: 1.2rem; padding: 0 0 6px; }
 .compareScroll :is(th,td) { text-align: left; padding: 7px; border-bottom: 1px solid #bbb; }
 .quickShop .shopSpecs div { padding: 2px 0; }
-.payment { z-index: 5; box-sizing: border-box; max-width: calc(100% - 20px); max-height: 96%; min-height: 450px; overflow: auto; }
-.payButton { position: static; margin-top: 8px; }
 @media (max-width: 750px) {
   .navTop { flex-wrap: wrap; gap: 8px; }
   #nav { padding: 12px; }
@@ -747,6 +676,42 @@ footer {
 }
 .portableList li p { margin: 2px 0 0; color: #ccdad0; }
 .portableList .workflowButton { flex-shrink: 0; }
+.workPicks h2, .quickCheckout h2, .compareCards h2 { margin: 0 0 10px; font-size: 1.25rem; }
+:is(.workPicks, .quickCheckout, .compareCards) :is(ul,ol) { padding: 0; margin: 0; list-style: none; }
+.workPicks ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr)); gap: 10px; }
+:is(.workPicks, .compareCards) li {
+  padding: 14px;
+  background: #202621;
+  border: 1px solid var(--workflow-line);
+  border-top: 2px solid var(--workflow-accent);
+}
+:is(.workPicks, .compareCards) h3 { margin: 0 0 8px; font-size: 1.1rem; }
+#laptopResults .shopSpecs { margin: 0 0 10px; }
+#laptopResults .shopSpecs div { border-color: var(--workflow-line); }
+#laptopResults .shopSpecs dt { color: #c4e4cc; }
+.quickCheckout { max-width: 820px; }
+#quickBudget { margin: 0 0 16px; }
+#quickBudget label { display: block; margin-bottom: 4px; font: inherit; }
+#quickBudget > div { display: flex; flex-wrap: wrap; gap: 6px; }
+#quickBudgetInput { box-sizing: border-box; width: min(140px, 100%); color: inherit; background: #111; border: 1px solid #617067; padding: 6px 8px; font: inherit; }
+.quickCheckout li { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 6px 14px; border-top: 1px solid var(--workflow-line); padding: 7px 0; }
+.quickCheckout li span { color: #c4e4cc; white-space: nowrap; }
+.compareCards, .compareDetails > summary { display: none; }
+.compareDetails > summary { color: #d8e8dc; cursor: pointer; margin: 12px 0; }
+.compareCards ul { display: grid; gap: 8px; }
+.readableShop { font-size: 1.1875rem; line-height: 1.5; }
+.readableShop :is(.workflowButton, .adaptiveShop .productButton, .shopControls button, .departmentNav button, .productNames .menuItem, .shopSection) { font-size: 1em; min-height: 44px; }
+.readableShop.adaptiveShop #product[data-kind] { grid-template-columns: minmax(0,1fr); }
+.readableShop.adaptiveShop #product .productImg { max-height: 260px; }
+.readableShop :is(.compareCards, .compareDetails > summary) { display: block; }
+.readableShop .compareDetails > summary { display: list-item; }
+.readableShop .workPicks ul { grid-template-columns: minmax(0,1fr); }
+@media (max-width: 680px) {
+  .compareCards { display: block; }
+  .compareDetails > summary { display: list-item; }
+  .quickCheckout li { grid-template-columns: minmax(0,1fr) auto; }
+  .quickCheckout li button { grid-column: 1 / -1; justify-self: start; }
+}
 @media(min-width: 751px) { .searchInput { width: min(34vw, 400px); } }
 @media(max-width: 540px) {
   .workflowInner { width: calc(100% - 24px); }

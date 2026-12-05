@@ -7,9 +7,9 @@ const chatLog = $("#shopChatLog");
 const chatHistory = [];
 let chatPending = false;
 const starterPrompts = [
-  "Compare coding laptops under ₹70,000",
-  "Travel bag for a 15.6-inch laptop",
-  "Altra shoes in size 9"
+  "Find a laptop for programming",
+  "Find a laptop for frequent travel",
+  "I urgently need a laptop under ₹50,000"
 ];
 
 function addChatMessage(text, { user = false, actions = [], sources = [], record = true } = {}) {
@@ -95,6 +95,7 @@ function catalogAnswer(text, plan) {
 }
 
 function summarizeLayout() {
+  if (laptopLayout() === "quick" && !visible.length) return laptopReason() + " No laptops match the current filters.";
   if (!visible.length) return "I couldn’t find a match in " + categoryNames[view.category] + ". Try a higher budget or say “show all”.";
   const count = visible.length + (visible.length === 1 ? " match" : " matches");
   if (!view.standard && view.category === "laptop") return laptopReason() + " " + count + ".";
@@ -107,7 +108,7 @@ function announceChatLayout(category, prefix = "") {
   const chosen = visible[index];
   window.scrollTo({ top: 0, behavior: "instant" });
   addChatMessage(prefix && visible.length ? prefix + "\n\n" + summarizeLayout() : summarizeLayout(), {
-    actions: chosen ? [{ label: "View " + chosen.name, run: () => {
+    actions: chosen && laptopLayout() !== "quick" ? [{ label: "View " + chosen.name, run: () => {
       const position = view.category === category ? visible.findIndex(({ id }) => id === chosen.id) : -1;
       if (position < 0) department(category, null, chosen.id);
       else moveTo(position);
@@ -145,6 +146,11 @@ function respondLocally(text) {
     return;
   }
   const plan = planShoppingGoal(text);
+  if (plan.intent.readable !== undefined && !plan.intent.choices.length && !plan.intent.laptopMode && !plan.intent.budget) {
+    setReadable(plan.intent.readable);
+    addChatMessage(plan.intent.readable ? "I turned on larger text and controls." : "I restored the standard text and controls.");
+    return;
+  }
   const facts = catalogAnswer(text, plan);
   if (facts) {
     addChatMessage(facts.product.name + "\n" + (facts.facts.length ? facts.facts.join("\n") : "The demo catalog doesn’t list that detail."), {
@@ -169,11 +175,11 @@ function storefrontContext() {
   const filters = Object.fromEntries(fields.filter((key) => view.filters[key])
     .map((key) => [key, numeric.includes(key) ? Number(view.filters[key]) : view.filters[key]]));
   return { category: view.category, selected: visible[index]?.id || null,
-    mode: view.category === "laptop" ? (view.standard ? "standard" : view.laptopMode) : null, filters };
+    mode: view.category === "laptop" ? (view.standard ? "standard" : view.laptopMode) : null, readable: view.readable, filters };
 }
 
 function handleAIReply(result) {
-  if (!result || typeof result.reply !== "string" || !["answer", "shop", "clarify", "undo", "home"].includes(result.action)) {
+  if (!result || typeof result.reply !== "string" || !["answer", "shop", "clarify", "undo", "home", "layout"].includes(result.action)) {
     throw new Error("Invalid AI shopping reply");
   }
   if (result.action === "shop") {
@@ -181,16 +187,18 @@ function handleAIReply(result) {
     if (!categoryKeys.includes(category)) throw new Error("Unknown shopping category");
     const f = result.filters || {};
     const selected = products[category].find((product) => product.id === result.productId);
-    const laptopMode = ["portable", "compare"].includes(result.mode) ? result.mode : null;
-    const rank = {
-      laptop: ["price", "weight", "battery"], bag: ["price", "capacity"], shoe: ["price"]
-    }[category].includes(result.rank) ? result.rank : null;
+    const laptopMode = laptopModes.includes(result.mode) ? result.mode : null;
     department(category, {
       budget: f.budget, ram: f.ram, ssd: f.ssd, capacity: f.capacity, sleeve: f.sleeve,
-      size: f.size, sizeSystem: f.sizeSystem, color: f.color, brand: f.brand, laptopMode, rank,
-      laptopUse: f.use, bagUse: f.use, shoeUse: f.use, quick: result.quick === true
+      size: f.size, sizeSystem: f.sizeSystem, color: f.color, brand: f.brand, laptopMode, rank: result.rank,
+      laptopUse: f.use, bagUse: f.use, shoeUse: f.use, quick: result.quick === true,
+      readable: typeof result.readable === "boolean" ? result.readable : undefined
     }, selected?.id, result.preserveFilters === true && view.category === category);
     announceChatLayout(category, result.reply);
+  } else if (result.action === "layout") {
+    if (typeof result.readable !== "boolean") throw new Error("Unknown layout preference");
+    setReadable(result.readable);
+    addChatMessage(result.reply);
   } else if (result.action === "undo") {
     addChatMessage(restoreShoppingLayout() ? "I restored the previous layout." : "There’s no earlier layout to restore yet.");
   } else if (result.action === "home") {

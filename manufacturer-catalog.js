@@ -1461,7 +1461,7 @@ const featured = [
   {
     id: 1,
     title: "Air Force",
-    price: 119,
+    price: 9990,
     colors: [
       {
         code: "black",
@@ -1478,7 +1478,7 @@ const featured = [
   {
     id: 2,
     title: "Air Jordan",
-    price: 149,
+    price: 12990,
     colors: [
       {
         code: "lightgray",
@@ -1495,7 +1495,7 @@ const featured = [
   {
     id: 3,
     title: "Blazer",
-    price: 109,
+    price: 8990,
     colors: [
       {
         code: "lightgray",
@@ -1512,7 +1512,7 @@ const featured = [
   {
     id: 4,
     title: "Crater",
-    price: 129,
+    price: 10990,
     colors: [
       {
         code: "black",
@@ -1529,7 +1529,7 @@ const featured = [
   {
     id: 5,
     title: "Hippie",
-    price: 99,
+    price: 7990,
     colors: [
       {
         code: "gray",

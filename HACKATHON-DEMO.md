@@ -1,12 +1,14 @@
 # Switchyard hackathon demo
 
-Open [the storefront](./index.html) in Chrome or Edge. Use a fresh browser session so any remembered layouts do not affect the demo.
+Open [Switchyard](https://switchyard-webmorph.vercel.app) in a fresh browser session. Use **Shopping chat** for Gemini or the search bar for local intent detection.
 
-1. Search for **Compare coding laptops under ₹70,000**. The comparison moves above the product slider and shows the two matching laptops together.
-2. Search for **Make it lightweight and quick**. The budget and coding goal carry over. The storefront replaces the table with a shorter list ordered by weight and promotes weight in the product highlights.
-3. Click **Undo** to restore the comparison, then search for **Travel bag for a 15.6-inch laptop**. Show how the same page now emphasizes capacity, laptop fit, and what fits inside.
+1. Open **Laptops**. Start with the product slider and ordinary product links.
+2. Ask **Find a laptop for programming**. The programming cards move above the carousel. They lead with processor, memory and storage. **View development specs** goes straight to the selected product's technical details.
+3. Ask **Find a laptop for frequent travel**. The cards give way to a compact shortlist. Weight and battery capacity move up, **Check ports** replaces the development action, and the shopper can change the ranking. Choose **Largest battery first** and use **Remember this layout** under Layout options to save it for future travel searches.
+4. Ask **I urgently need a laptop under ₹50,000**. The slider and spec-heavy details give way to a budget form and order-review workflow. The catalog has zero matches at that price. Explicitly accept the nearest supported budget, then review a simulated order. The preview collects no personal or payment details.
+5. Ask **Compare coding laptops under ₹70,000**, then **Make those lighter and keep my budget**. The shortlist keeps the budget and workload. **Undo** restores the comparison. On a phone or with **Use larger text**, the comparison opens as stacked cards with full specs available on demand.
 
-For the conversational version, open **Shopping chat** and send the same prompts. Leave the chat open so the audience can see the page rearrange after each message. Send **Undo** in chat to restore the previous layout.
+The original sneaker storefront supplied the visual base and the first five shoe entries. WebMorph adds the catalog, intent detection, task-specific layouts, Gemini integration, and the reversible storefront transformations. Catalog prices, including the legacy sneakers, are sample INR values. Battery figures are listed capacities, and the demo does not claim inventory or delivery dates.
 
 ### AI shopping chat
 

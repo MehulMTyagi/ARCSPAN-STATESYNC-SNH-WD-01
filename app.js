@@ -2,7 +2,7 @@
 
 function detect(text) {
   const normalized = text.toLowerCase();
-  const laptop = /\b(laptops?|computers?|notebooks?|thinkpads?|coding|gaming|programming|ssd|ram|ryzen|core i[57])\b/.test(normalized);
+  const laptop = /\b(laptops?|computers?|notebooks?|thinkpads?|coding|gaming|programming|software development|ssd|ram|ryzen|core i[57])\b/.test(normalized);
   const bag = /\b(bags?|backpacks?|rucksacks?|carryalls?|totes?|duffels?|luggage|compartments?)\b/.test(normalized);
   const shoe = /\b(shoes?|sneakers?|trainers?|footwear|altra|nike|size\s*(?:(?:us|uk)\s*)?\d+)\b/.test(normalized);
   const product = allProducts.find((item) => normalized.includes(item.name.toLowerCase()));
@@ -18,19 +18,25 @@ function detect(text) {
   const color = normalized.match(/\b(black|white|navy|blue|grey|gray|green|olive|sand|brown|cream|beige|taupe|silver|pink|red|orange|coral|yellow|teal|lime|charcoal|seafoam|sage)\b/);
   const brand = normalized.match(/\b(altra|nike|jordan)\b/);
   const comparison = /\b(compare|comparison|side[- ]by[- ]side)\b/.test(normalized);
-  const portability = /\b(lightweight|ultralight|portable|lighter|lightest|easy to carry|low weight)\b/.test(normalized);
-  const quick = /\b(quick(?:ly)?|urgent|in a hurry|asap)\b/.test(normalized);
+  const light = /\b(lightweight|ultralight|lighter|lightest|easy to carry|low weight)\b/.test(normalized);
+  const portability = light || /\b(portable|travel(?:ling|ing)?|commut(?:e|ing)|on the go)\b/.test(normalized);
+  const batteryFirst = /\b(largest|bigger|biggest) battery\b|\bbattery (?:capacity )?first\b/.test(normalized);
+  const quick = /\b(quick(?:ly)?|urgent(?:ly)?|in a hurry|asap|right now|today)\b/.test(normalized);
+  const coding = /\b(coding|programming|developer|software development)\b/.test(normalized);
+  const gaming = /\b(gaming|video editing|creative)\b/.test(normalized);
+  const readable = /\b(larger? text|big(?:ger)? text|text (?:larger|bigger)|easier to read|low vision)\b/.test(normalized) ? true
+    : /\b(normal text|default text|smaller text|text smaller)\b/.test(normalized) ? false : undefined;
   return {
-    choices, product, quick,
-    laptopMode: comparison ? "compare" : portability || quick ? "portable" : "",
+    choices, product, quick, readable,
+    laptopMode: comparison ? "compare" : portability ? "portable" : quick ? "quick" : coding ? "work" : gaming ? "gaming" : "",
     portability,
-    large: /\b(larger? text|big text|easier to read)\b/.test(normalized),
+    rank: light ? "weight" : batteryFirst ? "battery" : null,
     budget: budget ? Number(budget[1].replaceAll(",", "")) * (budget[2] ? 1000 : 1) : "",
     size: size?.[1] ? String(Number(size[1]) + (/\buk\b/.test(size[0]) ? 1 : 0)) : "", ram: ram?.[1] || "", ssd: ssd ? (ssd[0].includes("tb") ? "1024" : "512") : "",
     capacity: capacity?.[1] || "",
     color: color ? (color[1] === "gray" ? "Grey" : color[1][0].toUpperCase() + color[1].slice(1)) : "",
     brand: brand ? brand[1][0].toUpperCase() + brand[1].slice(1) : "",
-    laptopUse: /\b(coding|programming|developer|work)\b/.test(normalized) ? "Coding & work" : /\b(gaming|video editing|creative)\b/.test(normalized) ? "Gaming & creative" : /\b(student|study|college)\b/.test(normalized) ? "Study & everyday" : "",
+    laptopUse: coding || /\bwork\b/.test(normalized) ? "Coding & work" : gaming ? "Gaming & creative" : /\b(student|study|college)\b/.test(normalized) ? "Study & everyday" : "",
     bagUse: /\b(travel|weekend|carry.on|trip)\b/.test(normalized) ? "Travel" : /\b(commute|everyday|work|school)\b/.test(normalized) ? "Everyday" : "",
     sleeve: /\b16[- ]?inch\b/.test(normalized) ? "16" : /\b15(?:\.6)?[- ]?inch\b/.test(normalized) ? "15.6" : /\b14[- ]?inch\b/.test(normalized) ? "14" : ""
   };
@@ -38,15 +44,19 @@ function detect(text) {
 
 const categoryKeys = ["laptop", "bag", "shoe"];
 const categoryNames = { laptop: "Laptops", bag: "Bags", shoe: "Shoes" };
+const departmentRanks = { laptop: ["price", "weight", "battery"], bag: ["price", "capacity"], shoe: ["price"] };
 const allProducts = [...manufacturerCatalog.laptop, ...manufacturerCatalog.bag, ...products.shoe];
 const $ = (selector) => document.querySelector(selector);
 const wrapper = $(".sliderWrapper");
 const highlights = $("#productHighlights");
-const money = (p) => p.source ? "₹" + p.price.toLocaleString("en-IN") : "$" + p.price;
+const checkout = $(".payment");
+const money = (p) => "₹" + p.price.toLocaleString("en-IN");
+const laptopModes = ["browse", "compare", "work", "gaming", "portable", "quick"];
+const narrowComparison = matchMedia("(max-width: 680px)");
 const dataKey = "sneakers-webmorph-layout";
 let preferences = {};
 try { preferences = JSON.parse(localStorage.getItem(dataKey)) || {}; } catch {}
-let view = { category: null, filters: {}, quick: false, standard: false, laptopMode: "browse" };
+let view = { category: null, filters: {}, quick: false, standard: false, laptopMode: "browse", readable: Boolean(preferences.readable) };
 let previous = null;
 let visible = originalProducts;
 let index = 0;
@@ -87,6 +97,9 @@ function clearChoices() {
 function savePreviousView() {
   previous = { view, product: visible[index]?.id };
 }
+function savePreferences() {
+  try { localStorage.setItem(dataKey, JSON.stringify(preferences)); } catch {}
+}
 function department(category, request = null, productId = null, followUp = false) {
   savePreviousView();
   const filters = {};
@@ -98,21 +111,24 @@ function department(category, request = null, productId = null, followUp = false
     if (category === "shoe") Object.assign(filters, { color: request.color, size: request.size, sizeSystem: request.sizeSystem, use: request.shoeUse });
   }
   const applied = followUp ? { ...view.filters, ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)) } : filters;
+  const laptopMode = category === "laptop" ? request?.laptopMode || (followUp ? view.laptopMode : "browse") : "browse";
+  const standard = followUp ? view.standard && !request?.laptopMode : Boolean(preferences[category]) && !request?.laptopMode;
   view = {
     category, filters: applied,
-    quick: Boolean(request?.quick || (followUp && !request?.laptopMode && view.quick)),
-    standard: Boolean(preferences[category]) && !request?.laptopMode,
-    laptopMode: category === "laptop" ? request?.laptopMode || (followUp ? view.laptopMode : "browse") : "browse",
-    rank: request?.rank || (followUp ? view.rank : null),
+    quick: category === "laptop" ? laptopMode === "quick" : Boolean(request?.quick || (followUp && view.quick)),
+    readable: request?.readable ?? view.readable,
+    standard, laptopMode,
+    rank: (departmentRanks[category]?.includes(request?.rank) ? request.rank : null) ||
+      (followUp && (!request?.laptopMode || request.laptopMode === view.laptopMode) ? view.rank : null),
     portability: Boolean(request?.portability || (followUp && !request?.laptopMode && view.portability))
   };
   clearChoices();
-  rebuild(productId ?? request?.product?.id);
+  const retainedProduct = followUp && (!request?.laptopMode || request.readable !== undefined) ? previous.product : undefined;
+  rebuild(productId ?? request?.product?.id ?? retainedProduct);
   if (productId) window.scrollTo(0, 0);
 }
-function matchingProducts() {
+function matchingProducts(f = view.filters) {
   if (!view.category) return [];
-  const f = view.filters;
   const matches = products[view.category].filter((p) => {
     const matchingColors = p.colors?.filter((name) => matchesProductColor(p, name, f.color)) || [];
     let sizeMatches = !f.size;
@@ -121,19 +137,21 @@ function matchingProducts() {
         ? matchingColors.some((name) => p.sizesByColor[name]?.includes(Number(f.size)))
         : p.sizes?.includes(Number(f.size));
     }
-    return (!f.budget || (p.source && p.price <= f.budget)) && (!f.use || p.use === f.use) &&
+    return (!f.budget || p.price <= f.budget) && (!f.use || p.use === f.use) &&
       (!f.ram || p.ram >= Number(f.ram)) && (!f.ssd || p.ssd >= Number(f.ssd)) &&
       (!f.capacity || p.capacity >= Number(f.capacity)) &&
       (!f.sleeve || Number(p.sleeve?.match(/\d+(?:\.\d+)?/)?.[0]) >= Number(f.sleeve)) &&
       (!f.color || matchingColors.length > 0) && (!f.brand || p.brand === f.brand) && sizeMatches;
   });
   const rankers = {
-    price: (a, b) => Number(Boolean(b.source)) - Number(Boolean(a.source)) || a.price - b.price,
+    price: (a, b) => a.price - b.price,
     weight: (a, b) => laptopWeight(a) - laptopWeight(b) || a.price - b.price,
     battery: (a, b) => batteryCapacity(b) - batteryCapacity(a) || a.price - b.price,
     capacity: (a, b) => b.capacity - a.capacity || a.price - b.price
   };
-  const rank = isPortableView() || (view.category === "laptop" && view.portability && !view.standard) ? "weight" : view.rank;
+  const rank = laptopLayout() === "quick" ? "price"
+    : isPortableView() ? travelSort()
+      : view.rank || (view.category === "laptop" && view.portability && !view.standard ? "weight" : null);
   if (rankers[rank]) matches.sort(rankers[rank]);
   return matches;
 }
@@ -143,23 +161,35 @@ function batteryCapacity(product) {
 function laptopWeight(product) {
   return Number(product.weight?.match(/\d+(?:\.\d+)?/)?.[0] || Infinity);
 }
-function isPortableView() {
-  return view.category === "laptop" && !view.standard && view.laptopMode === "portable";
+function laptopLayout() {
+  return view.category === "laptop" && !view.standard ? view.laptopMode : "browse";
 }
+function isPortableView() { return laptopLayout() === "portable"; }
+function travelSort() { return view.rank || preferences.travelSort || "weight"; }
 function renderNavigation() {
+  const mode = laptopLayout();
+  const laptopLinks = {
+    browse: [["product", "Specifications"], ["performance", "Performance"]],
+    work: [["laptopResults", "Programming picks"], ["performance", "Development specs"]],
+    gaming: [["laptopResults", "Graphics picks"], ["performance", "Graphics & display"]],
+    portable: [["laptopResults", "Travel shortlist"], ["travelDetails", "Ports & connectivity"]],
+    quick: [["laptopResults", "Quick checkout"]],
+    compare: [["laptopResults", "Compare"], ["product", "Specifications"], ["performance", "Performance"]]
+  };
   const links = {
-    laptop: isPortableView() ? [["laptopResults", "Lightweight shortlist"], ["product", "Key specifications"]]
-      : [...(view.laptopMode === "compare" ? [["laptopResults", "Compare"]] : []), ["product", "Specifications"], ["performance", "Performance"]],
+    laptop: laptopLinks[mode],
     bag: [["product", "Capacity & design"], ["packing", "What fits"]],
     shoe: [["product", "Fit & sizes"], ["variants", "Colors & sizes"]]
   };
   const nav = $("#taskNav");
   nav.classList.toggle("productNames", Boolean(view.category));
-  nav.hidden = !view.category || !visible.length;
+  nav.hidden = !view.category || !visible.length || mode === "quick";
   nav.innerHTML = visible.map((product, item) =>
     button(product.name, 'class="menuItem" data-slide-index="' + item + '" aria-pressed="false"')).join("");
   const sections = $("#shoppingSections");
-  sections.hidden = !view.category || !visible.length;
+  if (mode === "browse") highlights.after(sections);
+  else $("#laptopWorkflow").before(sections);
+  sections.hidden = !view.category || (!visible.length && mode !== "quick");
   sections.innerHTML = sections.hidden ? "" : (
     (view.standard ? [["product", "Product details"]] : links[view.category].filter(([id]) => !view.quick || !["packing", "performance"].includes(id)))
     .map(([id,label]) => '<a class="shopSection" href="#' + id + '">' + label + '</a>').join("") +
@@ -170,6 +200,10 @@ function renderNavigation() {
     control.setAttribute("aria-pressed", String(control.dataset.department === view.category)));
 }
 function configureSlides() {
+  if ($(".slider").hidden) {
+    wrapper.replaceChildren();
+    return;
+  }
   wrapper.innerHTML = visible.map((p, n) => '<div class="sliderItem addedSlide">' +
       '<img class="sliderImg" src="' + esc(imagePath(p.img)) + '" alt="' + esc(p.name) + '"' + (n > 1 ? ' loading="lazy"' : '') + '>' +
       '<div class="sliderBg"></div><h1 class="sliderTitle">' + esc(p.name) + '</h1><h2 class="sliderPrice">' + esc(money(p)) + '</h2>' +
@@ -180,22 +214,23 @@ function configureSlides() {
   wrapper.style.transitionDuration = "";
 }
 function rebuild(id) {
-  $(".payment").style.display = "none";
+  if (checkout.open) checkout.close();
   $("#storeHome").hidden = Boolean(view.category);
   document.body.classList.toggle("adaptiveShop", Boolean(view.category));
-  document.body.classList.toggle("quickShop", Boolean(view.quick));
+  document.body.classList.toggle("quickShop", !view.standard && view.quick);
+  document.body.classList.toggle("readableShop", view.readable);
+  document.body.dataset.laptopLayout = laptopLayout();
   document.body.dataset.department = view.category || "";
   $("#layoutFeedback").hidden = !view.category;
   visible = matchingProducts();
   index = Math.max(0, visible.findIndex((p) => p.id === id));
-  $(".slider").hidden = !visible.length;
-  $("#product").hidden = !visible.length;
+  $(".slider").hidden = !visible.length || laptopLayout() === "quick";
+  $("#product").hidden = !visible.length || laptopLayout() === "quick";
   renderNavigation();
   configureSlides();
   renderLayoutOptions();
   renderCurrent(true);
-  if (!visible.length) renderLaptopWorkflow();
-  if (view.category && !visible.length) {
+  if (view.category && !visible.length && laptopLayout() !== "quick") {
     const choices = $("#shoppingChoices");
     choices.innerHTML = button("Show all " + categoryNames[view.category].toLowerCase(), 'data-action="clear"');
     choices.hidden = false;
@@ -213,58 +248,112 @@ function laptopComparison(p) {
   const comparisons = [p, ...alternatives];
   const rows = [["Demo price", money], ["Processor", (item) => item.cpu], ["Memory", (item) => item.ram + " GB"], ["SSD", (item) => item.ssd + " GB"],
     ["Graphics", (item) => item.gpu], ["Battery capacity", (item) => item.battery], ["Weight", (item) => item.weight]];
-  return '<div id="tech-compare" class="compareScroll" tabindex="0" aria-label="Compare laptops"><table><caption>Compare laptops</caption><thead><tr><th scope="col">Specification</th>' +
+  const mobile = '<section class="compareCards" aria-label="Comparison at a glance"><h2>Compare at a glance</h2><ul>' +
+    comparisons.map((item) => '<li><h3>' + esc(item.name) + '</h3>' +
+      specs([["Demo price", money(item)], ["Memory", item.ram + " GB"], ["Weight", item.weight]]) + '</li>').join("") + '</ul></section>';
+  return mobile + '<details class="compareDetails" open><summary>Full comparison specs</summary><div id="tech-compare" class="compareScroll" tabindex="0" aria-label="Compare laptops"><table><caption>Compare laptops</caption><thead><tr><th scope="col">Specification</th>' +
     comparisons.map((item) => '<th scope="col">' + esc(item.name) + '<small>' +
       (item === p ? "Selected" : "Matching option") + '</small></th>').join("") +
     '</tr></thead><tbody>' + rows.map(([label, value]) =>
       '<tr><th scope="row">' + label + '</th>' + comparisons.map((item) => '<td>' + esc(value(item)) + '</td>').join("") + '</tr>').join("") +
     '<tr><th scope="row">Product page</th>' + comparisons.map((item) => '<td>' +
       button("View details", 'class="workflowButton" data-compare="' + esc(item.id) + '" aria-label="View details for ' + esc(item.name) + '"') + '</td>').join("") + '</tr>' +
-    '</tbody></table></div>';
+    '</tbody></table></div></details>';
 }
+function updateComparisonDetails() {
+  const details = $(".compareDetails");
+  if (details) details.open = !narrowComparison.matches && !view.readable;
+}
+narrowComparison.addEventListener("change", updateComparisonDetails);
 function laptopReason() {
   if (view.standard) return "Standard catalog view.";
   const filters = view.filters;
-  const budget = filters.budget ? " within " + money({ price: Number(filters.budget), source: true }) : "";
+  const budget = filters.budget ? " within " + money({ price: Number(filters.budget) }) : "";
   const workload = filters.use === "Coding & work" ? " coding laptops" : filters.use ? " laptops for " + filters.use.toLowerCase() : " laptops";
-  if (view.laptopMode === "browse") return "Showing" + workload + budget + ".";
-  return isPortableView()
-    ? "Showing the lightest" + workload + budget + " first for a quicker choice."
-    : "Showing" + workload + budget + " side by side" +
+  const reasons = {
+    browse: "Showing" + workload + budget + ".",
+    work: "Programming picks put processor, memory and storage first" + budget + ".",
+    gaming: "Gaming picks put graphics, display and processor first" + budget + ".",
+    portable: "Travel picks show " + ({ battery: "the largest listed battery capacity", price: "the lowest demo prices" }[travelSort()] || "the lightest options") + " first" + budget + ".",
+    quick: "Quick checkout puts demo price and order review first" + budget + ".",
+    compare: "Showing" + workload + budget + " side by side" +
       (view.portability || view.rank === "weight" ? ", lightest first." :
         view.rank === "battery" ? ", largest listed battery first." :
-        view.rank === "price" ? ", lowest demo price first." : ".");
+        view.rank === "price" ? ", lowest demo price first." : ".")
+  };
+  return reasons[laptopLayout()];
 }
 function renderLaptopWorkflow(product) {
   const container = $("#laptopWorkflow");
   const modes = $("#laptopModes");
   const results = $("#laptopResults");
-  container.hidden = view.category !== "laptop" || !product || view.standard || view.laptopMode === "browse";
+  const mode = laptopLayout();
+  container.hidden = mode === "browse" || (!product && mode !== "quick");
   if (container.hidden) {
     modes.replaceChildren();
     results.replaceChildren();
     return;
   }
   $("#laptopReason").textContent = laptopReason();
-  modes.innerHTML = button("Compare specs", 'class="workflowButton" data-laptop-mode="compare" aria-pressed="' + (!view.standard && view.laptopMode === "compare") + '"') +
-    button("Lightweight picks", 'class="workflowButton" data-laptop-mode="portable" aria-pressed="' + isPortableView() + '"') +
+  modes.innerHTML = (mode === "portable"
+    ? [["weight", "Lightest first"], ["battery", "Largest battery first"]].map(([rank, label]) =>
+      button(label, 'class="workflowButton" data-travel-sort="' + rank + '" aria-pressed="' + (travelSort() === rank) + '"')).join("")
+    : mode === "quick" ? button("Browse catalog", 'class="workflowButton" data-laptop-mode="browse"')
+      : mode !== "compare" && visible.length > 1 ? button("Compare specs", 'class="workflowButton" data-laptop-mode="compare"') : "") +
     (previous ? button("Undo", 'class="workflowButton" data-action="undo"') : "");
-  if (!isPortableView()) { results.innerHTML = laptopComparison(product); return; }
-  results.innerHTML = '<section class="portableList" aria-labelledby="shortlist-title"><h2 id="shortlist-title">Lightweight shortlist</h2><ol>' +
-    matchingProducts().slice(0,3).map((item) => '<li><div><strong>' + esc(item.name) +
-      '</strong><p>' + esc(item.weight + " · " + item.ram + " GB RAM · " + item.ssd + " GB SSD · " + money(item)) + '</p></div>' +
-      button("View details", 'class="workflowButton" data-compare="' + esc(item.id) + '" aria-label="View details for ' + esc(item.name) + '"') + '</li>').join("") + '</ol></section>';
+  if (mode === "compare") {
+    results.innerHTML = laptopComparison(product);
+    updateComparisonDetails();
+  } else if (mode === "quick") {
+    results.innerHTML = quickCheckout();
+  } else if (mode === "portable") {
+    results.innerHTML = '<section class="portableList" aria-labelledby="shortlist-title"><h2 id="shortlist-title">Travel shortlist</h2><ol>' +
+      visible.slice(0,3).map((item) => '<li><div><strong>' + esc(item.name) +
+        '</strong><p>' + esc(item.weight + " · " + item.battery + " battery capacity · " + money(item)) + '</p></div>' +
+        detailsButton(item, "Check ports") + '</li>').join("") + '</ol></section>';
+  } else {
+    const gaming = mode === "gaming";
+    results.innerHTML = '<section class="workPicks"><h2>' + (gaming ? "Graphics & display picks" : "Programming picks") + '</h2><ul>' +
+      visible.slice(0,3).map((item) => '<li><h3>' + esc(item.name) + '</h3>' +
+        specs(gaming ? [["Graphics", item.gpu], ["Display", item.screen], ["Processor", item.cpu]] :
+          [["Processor", item.cpu], ["Memory", item.ram + " GB"], ["SSD", item.ssd + " GB"]]) +
+        detailsButton(item, gaming ? "View graphics details" : "View development specs") + '</li>').join("") + '</ul></section>';
+  }
+}
+function detailsButton(item, label) {
+  return button(label, 'class="workflowButton" data-compare="' + esc(item.id) + '" aria-label="' + esc(label + " for " + item.name) + '"');
+}
+function quickCheckout() {
+  const budget = view.filters.budget;
+  const budgetField = '<form id="quickBudget"><label for="quickBudgetInput">Maximum budget (₹)</label><div><input id="quickBudgetInput" name="budget" type="number" min="1" max="1000000" step="1" required value="' +
+    esc(budget || "") + '"><button class="workflowButton" type="submit">Apply budget</button></div></form>';
+  if (!visible.length) {
+    const nearest = matchingProducts({ ...view.filters, budget: null })[0];
+    return '<section class="quickCheckout"><h2>No matches' + (budget ? " within " + money({ price: Number(budget) }) : "") + '</h2>' + budgetField +
+      (nearest && budget ? '<p>Lowest matching demo price is ' + esc(money(nearest)) + '.</p>' +
+        button("Set budget to " + money(nearest), 'class="workflowButton" data-budget="' + nearest.price + '"') :
+        button("Clear filters", 'class="workflowButton" data-action="clear"')) + '</section>';
+  }
+  return '<section class="quickCheckout"><h2>Choose a laptop</h2>' + budgetField + '<ol>' +
+    visible.map((item) => '<li><strong>' + esc(item.name) + '</strong><span>' + esc(money(item)) + '</span>' +
+      button("Review demo order", 'class="workflowButton" data-checkout="' + esc(item.id) + '" aria-label="' +
+        esc("Review demo order for " + item.name) + '"') + '</li>').join("") + '</ol></section>';
 }
 function adaptiveDetails(p) {
-  const source = p.source ? '<p><a href="' + esc(p.source) + '" target="_blank" rel="noopener">' + esc(p.sourceLabel) + ' ↗</a> · Demo price</p>' : "";
+  const source = p.source ? '<p><a href="' + esc(p.source) + '" target="_blank" rel="noopener">' + esc(p.sourceLabel) + ' ↗</a> · Demo price</p>' : "<p>Demo price</p>";
   if (view.standard) return view.category === "laptop"
     ? specs([["Processor",p.cpu],["Memory",p.ram + " GB"],["SSD storage",p.ssd + " GB"],["Weight",p.weight]]) + source
     : source;
-  if (view.category === "laptop") return isPortableView() ?
-    specs([["Weight",p.weight],["Memory",p.ram + " GB"],["SSD storage",p.ssd + " GB"],["Display",p.screen]]) + source :
-    (view.quick ? "" : '<section id="performance"><h2>Performance & buying details</h2>' +
-      specs([["Display",p.screen],["Weight",p.weight],["Ports",p.ports],["Operating system",p.os],["Connectivity",p.wireless]]) +
-      '<p>' + esc(p.notes) + '</p></section>') + source;
+  if (view.category === "laptop") {
+    if (isPortableView()) return '<section id="travelDetails"><h2>Ports & connectivity</h2>' +
+      specs([["Weight",p.weight],["Battery capacity",p.battery],["Ports",p.ports],["Connectivity",p.wireless]]) + '</section>' + source;
+    const mode = laptopLayout();
+    const rows = mode === "work" ? [["Processor",p.cpu],["Memory",p.ram + " GB"],["SSD storage",p.ssd + " GB"],["Operating system",p.os],["Ports",p.ports]] :
+      mode === "gaming" ? [["Graphics",p.gpu],["Display",p.screen],["Processor",p.cpu],["Memory",p.ram + " GB"]] :
+      [["Display",p.screen],["Weight",p.weight],["Ports",p.ports],["Operating system",p.os],["Connectivity",p.wireless]];
+    const title = mode === "work" ? "Development specs" : mode === "gaming" ? "Graphics & display" : "Performance & buying details";
+    return '<section id="performance"><h2>' + title + '</h2>' + specs(rows) + '<p>' + esc(p.notes) + '</p></section>' + source;
+  }
   if (view.category === "bag") return specs([["Capacity",p.capacity+" L"],["Laptop fit",p.sleeve],["Organization",p.pockets],["Dimensions",p.dimensions],["Weight",p.weight],["Material",p.material]]) +
     (view.quick ? "" : '<section id="packing"><h2>What fits</h2><p>' + p.packing.map(esc).join(" · ") + '</p></section>') + source;
   return (view.quick ? "" : '<section><h2>Fit & construction</h2><p>' + esc(p.fit || p.design) + '</p>' +
@@ -288,7 +377,7 @@ function renderHome() {
 }
 function renderDepartmentGuide(p) {
   const guide = $("#departmentGuide");
-  guide.hidden = !p || view.quick || isPortableView();
+  guide.hidden = !p || view.quick || (view.category === "laptop" && laptopLayout() !== "browse");
   if (guide.hidden) {
     guide.innerHTML = "";
     return;
@@ -317,8 +406,8 @@ function renderHighlights(p) {
     highlights.removeAttribute("aria-label");
     return;
   }
-  highlights.hidden = !p;
-  if (!p) return;
+  highlights.hidden = !p || laptopLayout() === "quick";
+  if (highlights.hidden) return;
   const sizes = p.sizesByColor?.[color] || p.sizes || [];
   const sizeLabel = p.sizeSystem === "EU" ? "EU" : "US Men";
   const sizeValue = size ? sizeLabel + " " + size : sizes.length > 4
@@ -326,7 +415,8 @@ function renderHighlights(p) {
     : sizes.length ? sizeLabel + " " + sizes.join(", ") : "See official size guide";
   const details = {
     laptop: () => isPortableView() ?
-      [["↔", "Weight", p.weight], ["▤", "Memory", p.ram + " GB"], ["▣", "SSD storage", p.ssd === 1024 ? "1 TB" : p.ssd + " GB"], ["◫", "Battery capacity", p.battery]] :
+      [["↔", "Weight", p.weight], ["◫", "Battery capacity", p.battery], ["▣", "Display", p.screen], ["◇", "Demo price", money(p)]] :
+      laptopLayout() === "gaming" ? [["▦", "Graphics", p.gpu], ["▣", "Display", p.screen], ["▤", "Processor", p.cpu], ["↔", "Memory", p.ram + " GB"]] :
       [["▦", "Processor", p.cpu], ["▤", "Memory", p.ram + " GB"], ["▣", "SSD storage", p.ssd === 1024 ? "1 TB" : p.ssd + " GB"], ["◫", "Battery capacity", p.battery]],
     bag: () => [["▣", "Capacity", p.capacity + " L"], ["↔", "Laptop fit", p.sleeve], ["▦", "Organization", p.pockets], ["◇", "Design", p.design]],
     shoe: () => [["◇", "Brand", p.brand], ["↔", size ? "Selected size" : "Available sizes", sizeValue], ["◉", "Color", productColorLabel(p, color)], ["▦", "Best for", p.details?.["Best for"] || p.design]]
@@ -351,9 +441,10 @@ function variants(p) {
 }
 function renderCurrent(reset) {
   const p = visible[index];
-  if (!p) {
+  if (!p || laptopLayout() === "quick") {
     renderHighlights();
     renderDepartmentGuide();
+    if (reset) renderLaptopWorkflow(p);
     return;
   }
   if (reset) {
@@ -398,6 +489,7 @@ function renderLayoutOptions() {
   $("#layoutActions").innerHTML = button(view.standard ? "Use adapted layout" : "Use standard layout", 'data-action="layout"') +
     button("Remember this layout", 'data-action="remember"') +
     button(view.quick ? "Show full details" : "Show quick view", 'data-action="quick"') +
+    button(view.readable ? "Use standard text" : "Use larger text", 'data-action="readable" aria-pressed="' + view.readable + '"') +
     (previous ? button("Undo layout change", 'data-action="undo"') : "");
 }
 function moveTo(next) {
@@ -408,7 +500,7 @@ function moveTo(next) {
 function planShoppingGoal(query) {
   const intent = detect(query);
   const detail = intent.quick || intent.budget || intent.ram || intent.ssd || intent.size || intent.capacity ||
-    intent.color || intent.brand || (view.category === "laptop" && intent.laptopMode);
+    intent.color || intent.brand || intent.readable !== undefined || (view.category === "laptop" && (intent.laptopMode || intent.rank));
   const contextual = Boolean(view.category && detail && !intent.choices.length);
   const sameCategory = intent.choices.length === 1 && intent.choices[0] === view.category;
   const continuation = /\b(?:make it|make these|instead|keep my budget|same budget|this one|these options)\b/i.test(query);
@@ -416,6 +508,7 @@ function planShoppingGoal(query) {
 }
 function applyShoppingGoal(plan, category = plan.categories[0]) {
   if (categoryKeys.includes(category)) department(category, plan.intent, null, plan.followUp);
+  else if (plan.intent.readable !== undefined) setReadable(plan.intent.readable);
 }
 function restoreShoppingLayout() {
   if (!previous) return false;
@@ -426,12 +519,37 @@ function restoreShoppingLayout() {
   status("Previous layout restored.");
   return true;
 }
+function setReadable(readable) {
+  if (view.readable === readable) return;
+  savePreviousView();
+  view = { ...view, readable };
+  rebuild(previous.product);
+  status(readable ? "Larger text and controls are on." : "Standard text and controls restored.");
+}
+function updateBudget(budget) {
+  savePreviousView();
+  view = { ...view, filters: { ...view.filters, budget } };
+  rebuild();
+  $("#quickBudgetInput")?.focus({ preventScroll: true });
+}
+function openCheckout(product) {
+  if (!product) return;
+  $("#checkoutProduct").textContent = product.name;
+  $("#checkoutPrice").textContent = money(product);
+  const choice = product === visible[index] && laptopLayout() !== "quick"
+    ? [productColorLabel(product, color), size && (product.sizeSystem === "EU" ? "EU " : "US ") + size].filter(Boolean)
+    : [];
+  $("#checkoutVariant").textContent = choice.join(" · ");
+  $("#checkoutVariant").hidden = !choice.length;
+  checkout.returnValue = "";
+  checkout.showModal();
+}
 $("#shopSearch").addEventListener("submit", (event) => {
   event.preventDefault();
   const query = $(".searchInput").value.trim();
   if (!query) return;
   const plan = planShoppingGoal(query);
-  if (plan.categories.length === 1) return applyShoppingGoal(plan);
+  if (plan.categories.length === 1 || (!plan.categories.length && plan.intent.readable !== undefined)) return applyShoppingGoal(plan);
   $("#shoppingContext").hidden = false;
   $("#shoppingChoices").hidden = false;
   status(plan.categories.length ? "Which category should we open first?" : "Choose a category to start shopping.");
@@ -444,11 +562,23 @@ $("#shopSearch").addEventListener("submit", (event) => {
   }));
   $("#shoppingChoices button")?.focus();
 });
+$("#laptopResults").addEventListener("submit", (event) => {
+  if (event.target.id !== "quickBudget") return;
+  event.preventDefault();
+  const budget = Number(new FormData(event.target).get("budget"));
+  if (Number.isInteger(budget) && budget > 0 && budget <= 1_000_000) updateBudget(budget);
+});
+checkout.addEventListener("close", () => {
+  if (checkout.returnValue === "confirm") {
+    status("Demo order complete. No payment collected.");
+    $("#shoppingStatus").scrollIntoView({ block: "center" });
+  }
+});
 document.addEventListener("click", (event) => {
   const control = event.target.closest("button, .menuItem");
   if (!control) return;
   const p = visible[index];
-  const { department: category, pick, slideIndex, colorIndex, size: chosen, action, compare, laptopMode } = control.dataset;
+  const { department: category, pick, slideIndex, colorIndex, size: chosen, action, compare, laptopMode, travelSort: sort, budget, checkout: productId } = control.dataset;
   if (category) department(category, null, pick);
   else if (control.matches(".shopHome")) { $(".searchInput").value = ""; department(null); window.scrollTo(0,0); }
   else if (action === "store-picks") { department(null); $("#storePicks").scrollIntoView(); }
@@ -467,39 +597,50 @@ document.addEventListener("click", (event) => {
     $(".sizes [aria-pressed='true']")?.focus({ preventScroll: true });
   } else if (compare) {
     moveTo(visible.findIndex((item) => item.id === compare));
-    $("#product").tabIndex = -1;
-    $("#product").focus({ preventScroll: true });
-    $("#product").scrollIntoView();
-  } else if (laptopMode) {
+    const target = $(isPortableView() ? "#travelDetails" : ["work", "gaming"].includes(laptopLayout()) ? "#performance" : "#product");
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView();
+  } else if (laptopModes.includes(laptopMode)) {
     savePreviousView();
-    view = { ...view, laptopMode, quick: false, standard: false, portability: false, rank: null };
+    view = { ...view, laptopMode, quick: laptopMode === "quick", standard: false, portability: false, rank: null };
     rebuild(p?.id);
-    const currentMode = $('#laptopModes [data-laptop-mode="' + laptopMode + '"]');
-    currentMode?.focus({ preventScroll: true });
-    if (control.classList.contains("compareEntry")) $("#laptopWorkflow").scrollIntoView();
-  }
-  else if (control.matches(".productButton")) {
-    $(".payment").style.display = "flex";
-    $(".payment .close").focus();
-  } else if (control.matches(".close, .payButton")) {
-    $(".payment").style.display = "none";
-    if (control.matches(".payButton")) {
-      $("#shoppingContext").hidden = false;
-      status("Demo checkout complete. No payment collected.");
-      $("#shoppingStatus").scrollIntoView({block:"center"});
-    } else $(".productButton").focus();
+    const target = $(laptopMode === "browse" ? "#shoppingSections" : "#laptopResults");
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView();
+  } else if (sort === "weight" || sort === "battery") {
+    savePreviousView();
+    view = { ...view, rank: sort };
+    rebuild();
+    $('[data-travel-sort="' + sort + '"]').focus({ preventScroll: true });
+  } else if (budget) {
+    updateBudget(Number(budget));
+  } else if (productId || control.matches("#product .productButton")) {
+    openCheckout(productId ? visible.find((item) => item.id === productId) : p);
   } else if (action === "clear") {
-    view.filters = {};
+    savePreviousView();
+    view = { ...view, filters: {} };
     rebuild();
   } else if (action === "layout" || action === "quick") {
     savePreviousView();
-    view = { ...view, [action === "layout" ? "standard" : "quick"]: !view[action === "layout" ? "standard" : "quick"] };
+    if (action === "layout") view = { ...view, standard: !view.standard };
+    else if (view.category === "laptop") view = { ...view, quick: !view.quick, laptopMode: view.quick ? "browse" : "quick", standard: false, rank: null };
+    else view = { ...view, quick: !view.quick };
     rebuild(p?.id);
+  } else if (action === "readable") {
+    setReadable(!view.readable);
+    $('[data-action="readable"]').focus({ preventScroll: true });
   } else if (action === "remember") {
     preferences[view.category] = view.standard;
-    try { localStorage.setItem(dataKey, JSON.stringify(preferences)); } catch {}
+    preferences.readable = view.readable;
+    if (isPortableView()) preferences.travelSort = travelSort();
+    savePreferences();
     status("Layout saved for " + categoryNames[view.category].toLowerCase() + ".");
-  } else if (action === "undo") restoreShoppingLayout();
+  } else if (action === "undo" && restoreShoppingLayout()) {
+    $("#shoppingStatus").tabIndex = -1;
+    $("#shoppingStatus").focus({ preventScroll: true });
+  }
 });
 $(".slider").addEventListener("keydown", (event) => {
   if (!["ArrowLeft","ArrowRight"].includes(event.key)) return;
@@ -518,11 +659,5 @@ $(".slider").addEventListener("touchend", (event) => {
   touchStart = null;
 }, { passive: true });
 $(".slider").addEventListener("touchcancel", () => { touchStart = null; }, { passive: true });
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && $(".payment").style.display === "flex") {
-    $(".payment").style.display = "none";
-    $(".productButton").focus();
-  }
-});
 renderHome();
 rebuild();

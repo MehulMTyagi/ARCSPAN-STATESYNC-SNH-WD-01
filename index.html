@@ -68,74 +68,32 @@
         <div class="sliderWrapper"></div>
     </div>
 
-    <div class="features" id="productHighlights" hidden>
-        <div class="feature">
-            <img src="./img/shipping.png" alt="" class="featureIcon">
-            <span class="featureTitle">FREE SHIPPING</span>
-            <span class="featureDesc">Free worldwide shipping on all orders.</span>
-        </div>
-        <div class="feature">
-            <img class="featureIcon" src="./img/return.png" alt="">
-            <span class="featureTitle">30 DAYS RETURN</span>
-            <span class="featureDesc">No question return and easy refund in 14 days.</span>
-        </div>
-        <div class="feature">
-            <img class="featureIcon" src="./img/gift.png" alt="">
-            <span class="featureTitle">GIFT CARDS</span>
-            <span class="featureDesc">Buy gift cards and use coupon codes easily.</span>
-        </div>
-        <div class="feature">
-            <img class="featureIcon" src="./img/contact.png" alt="">
-            <span class="featureTitle">CONTACT US!</span>
-            <span class="featureDesc">Keep in touch via email and support system.</span>
-        </div>
-    </div>
+    <div class="features" id="productHighlights" hidden></div>
 
     <div id="shoppingSections" role="navigation" aria-label="Product details" hidden></div>
-    <div class="product" id="product">
-        <img src="./img/air.png" alt="" class="productImg">
+    <div class="product" id="product" hidden>
+        <img alt="" class="productImg">
         <div class="productDetails">
-            <h1 class="productTitle">AIR FORCE</h1>
-            <h2 class="productPrice">$199</h2>
-            <p class="productDesc">Lorem ipsum dolor sit amet consectetur impal adipisicing elit. Alias assumenda
-                dolorum
-                doloremque sapiente aliquid aperiam.</p>
-            <div class="colors" id="variants">
-                <div class="color"></div>
-                <div class="color"></div>
-            </div>
-            <div class="sizes">
-                <div class="size">42</div>
-                <div class="size">43</div>
-                <div class="size">44</div>
-            </div>
+            <h1 class="productTitle"></h1>
+            <h2 class="productPrice"></h2>
+            <p class="productDesc"></p>
+            <div class="colors" id="variants"></div>
+            <div class="sizes"></div>
             <button class="productButton" type="button">BUY NOW!</button>
             <div id="adaptiveDetails" hidden></div>
         </div>
-        <div class="payment" role="dialog" aria-label="Demo checkout">
-            <h1 class="payTitle">Personal Information · Demo</h1>
-            <p>Checkout preview only. No payment is collected.</p>
-            <label>Name and Surname</label>
-            <input type="text" placeholder="Your Name" class="payInput" disabled>
-            <label>Phone Number</label>
-            <input type="text" placeholder="777 xxx 999" class="payInput" disabled>
-            <label>Address</label>
-            <input type="text" placeholder="Your Address" class="payInput" disabled>
-            <h1 class="payTitle">Card Information</h1>
-            <div class="cardIcons">
-                <img src="./img/visa.png" width="40" alt="" class="cardIcon">
-                <img src="./img/master.png" alt="" width="40" class="cardIcon">
-            </div>
-            <input type="password" class="payInput" disabled placeholder="Card Number">
-            <div class="cardInfo">
-                <input type="text" placeholder="mm" class="payInput sm" disabled>
-                <input type="text" placeholder="yyyy" class="payInput sm" disabled>
-                <input type="text" placeholder="cvv" class="payInput sm" disabled>
-            </div>
-            <button class="payButton">Checkout!</button>
-            <button type="button" class="close" aria-label="Close checkout">X</button>
-        </div>
     </div>
+    <dialog class="payment" aria-labelledby="checkoutTitle">
+        <form method="dialog">
+            <h2 id="checkoutTitle">Review demo order</h2>
+            <strong id="checkoutProduct"></strong>
+            <p id="checkoutVariant" hidden></p>
+            <p>Demo total <strong id="checkoutPrice"></strong></p>
+            <p>This preview uses a simulated payment. No payment or personal details are collected.</p>
+            <button class="productButton" value="confirm">Complete demo order</button>
+            <button class="checkoutCancel" value="cancel" autofocus>Cancel</button>
+        </form>
+    </dialog>
     <div id="layoutFeedback" hidden>
         <details><summary>Layout options</summary><div class="shopControls" id="layoutActions"></div></details>
     </div>
