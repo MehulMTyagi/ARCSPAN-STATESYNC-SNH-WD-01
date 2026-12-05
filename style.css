@@ -65,7 +65,7 @@ nav {
 .sliderWrapper {
   display: flex;
   width: 500vw;
-  transition: all 1.5s ease-in-out;
+  transition: transform 650ms cubic-bezier(.22,.72,.26,1);
 }
 
 .sliderItem {
@@ -433,7 +433,7 @@ footer {
 }
 .productNames .menuItem:is(:hover, [aria-pressed="true"]) { color: white; }
 .slider { position: relative; background-color: #252525; }
-.sliderWrapper { width: 100%; transition: transform 1.5s ease-in-out; }
+.sliderWrapper { width: 100%; }
 .sliderItem { flex: 0 0 100%; min-width: 0; }
 .addedSlide { height: clamp(450px, 61vw, 782px); }
 .addedSlide .sliderImg {
@@ -858,6 +858,40 @@ footer {
 #laptopResults > [data-component] + [data-component] { margin-top: 16px; border-top: 1px solid var(--workflow-line); padding-top: 14px; }
 #laptopResults > details > summary { cursor: pointer; padding: 8px 0; }
 #laptopResults .workflowActions { margin-top: 8px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, .shopSection, .buyButton, .storeLink, summary, .search) {
+    transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease,
+      box-shadow 190ms ease, translate 190ms cubic-bezier(.22,.72,.26,1),
+      scale 190ms cubic-bezier(.22,.72,.26,1);
+  }
+
+  :where(button, .buyButton, .storeLink):active { scale: .985; }
+
+  @media (hover: hover) and (pointer: fine) {
+    :is(.storePick, .storeLink, #shopChatToggle):hover { translate: 0 -2px; }
+    .storePick .pickMedia img {
+      transition: scale 300ms cubic-bezier(.22,.72,.26,1);
+    }
+    .storePick:hover .pickMedia img { scale: 1.025; }
+  }
+
+  #shopChat:not([hidden]), .payment[open] {
+    animation: surface-enter 260ms cubic-bezier(.22,.72,.26,1);
+  }
+  .payment[open]::backdrop { animation: surface-dim 200ms ease-out; }
+  .shopChatMessage { animation: surface-enter 200ms cubic-bezier(.22,.72,.26,1); }
+
+  @keyframes surface-enter {
+    from { opacity: 0; translate: 0 8px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+
+  @keyframes surface-dim {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
 #laptopResults a.workflowButton { display: inline-block; color: white; }
 #layoutActions select { font: inherit; }
 body[data-density="compact"] #laptopResults > [data-component] { margin-block: 4px; }

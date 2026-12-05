@@ -38,16 +38,43 @@ function planForView() {
     feedback:feedback(), history:usage(), hints:view.hints || [] });
   return WebMorph.validPlan(plan, view.category) ? plan : [];
 }
+const layoutRegions = "#storeHome, #shoppingSections, [data-component], .slider, #productHighlights, #product";
+const reducedLayoutMotion = matchMedia("(prefers-reduced-motion: reduce)");
+/** @type {WeakMap<Element, Animation>} */
+const layoutAnimations = new WeakMap();
+
 function panelPositions() {
-  return new Map([...document.querySelectorAll("[data-component]")].map(el => [el.getAttribute("data-component"), el.getBoundingClientRect().top]));
+  const positions = new Map();
+  if (reducedLayoutMotion.matches) return positions;
+  document.querySelectorAll(layoutRegions).forEach(element => {
+    if (!element.getClientRects().length) return;
+    const rect = element.getBoundingClientRect();
+    const key = element.getAttribute("data-component") || element.id || "carousel";
+    positions.set(key, { top: rect.top + scrollY, element });
+  });
+  return positions;
 }
 function animatePanels(before) {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  document.querySelectorAll("[data-component]").forEach(el => {
-    const previousTop = before.get(el.getAttribute("data-component"));
-    const distance = previousTop === undefined ? 12 : previousTop - el.getBoundingClientRect().top;
-    if (distance && el.animate) el.animate([{ transform:"translateY(" + Math.max(-90, Math.min(90, distance)) + "px)", opacity:0.6 },
-      { transform:"translateY(0)", opacity:1 }], { duration:220, easing:"ease-out" });
+  if (reducedLayoutMotion.matches) return;
+  const elements = [...document.querySelectorAll(layoutRegions)].filter(element => element.getClientRects().length);
+  // Measure all final positions before starting animations so sibling offsets agree.
+  const positions = elements.map(element => {
+    layoutAnimations.get(element)?.cancel();
+    return element.getBoundingClientRect().top + scrollY;
+  });
+  elements.forEach((element, index) => {
+    const component = element.getAttribute("data-component");
+    const old = before.get(component || element.id || "carousel");
+    const distance = old ? old.top - positions[index] : 14;
+    const introduced = !old || (component && old.element.tagName !== element.tagName);
+    if (!introduced && Math.abs(distance) < 2) return;
+    const offset = Math.max(-42, Math.min(42, distance));
+    const animation = element.animate([
+      { transform: "translateY(" + offset + "px)", opacity: introduced ? 0.18 : 0.78, filter: component ? "blur(3px)" : "none" },
+      { offset: 0.2, transform: "translateY(" + offset * 0.72 + "px)", opacity: 0.94, filter: component ? "blur(0.8px)" : "none" },
+      { transform: "translateY(0)", opacity: 1, filter: "none" }
+    ], { duration: introduced ? 390 : 440, easing: "cubic-bezier(.22,.72,.26,1)" });
+    layoutAnimations.set(element, animation);
   });
 }
 function budgetPanel() {
