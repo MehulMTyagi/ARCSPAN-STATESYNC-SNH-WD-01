@@ -178,18 +178,25 @@ function storefrontContext() {
     mode: view.category === "laptop" ? (view.standard ? "standard" : view.laptopMode) : null, readable: view.readable, filters };
 }
 
-function handleAIReply(result) {
+function handleAIReply(result, message = "") {
   if (!result || typeof result.reply !== "string" || !["answer", "shop", "clarify", "undo", "home", "layout"].includes(result.action)) {
     throw new Error("Invalid AI shopping reply");
+  }
+  if (result.action === "shop" && result.confidence === "uncertain") {
+    addChatMessage("Which matters most for this request: browsing, comparing options, or buying quickly?");
+    return;
   }
   if (result.action === "shop") {
     const category = result.category;
     if (!categoryKeys.includes(category)) throw new Error("Unknown shopping category");
     const f = result.filters || {};
+    const hints = WebMorph.validateHints(result.components);
+    const parsed = detect(message);
+    const signals = [...new Set([...hints, ...parsed.signals])];
     const selected = products[category].find((product) => product.id === result.productId);
     const laptopMode = laptopModes.includes(result.mode) ? result.mode : null;
     department(category, {
-      budget: f.budget, ram: f.ram, ssd: f.ssd, capacity: f.capacity, sleeve: f.sleeve,
+      signals, hints, budget: f.budget, ram: f.ram, ssd: f.ssd, capacity: f.capacity, sleeve: f.sleeve,
       size: f.size, sizeSystem: f.sizeSystem, color: f.color, brand: f.brand, laptopMode, rank: result.rank,
       laptopUse: f.use, bagUse: f.use, shoeUse: f.use, quick: result.quick === true,
       readable: typeof result.readable === "boolean" ? result.readable : undefined
@@ -223,6 +230,7 @@ async function submitChat(raw) {
   const text = raw.trim();
   if (!text || chatPending) return;
   const history = chatHistory.slice(-8);
+  const initialView = view;
   chatInput.value = "";
   addChatMessage(text, { user: true });
   const mode = $("#shopChatMode");
@@ -246,12 +254,17 @@ async function submitChat(raw) {
       signal: AbortSignal.timeout(21_000)
     });
     if (!response.ok) throw new Error("AI unavailable");
-    handleAIReply(await response.json());
+    const result = await response.json();
+    if (view !== initialView) {
+      addChatMessage("Your browsing goal changed while I was checking. Send the request again to apply it to this view.");
+      return;
+    }
+    handleAIReply(result, text);
     mode.textContent = "AI shopping assistant";
   } catch {
     mode.textContent = "Local catalog mode";
     addChatMessage("AI is unavailable right now. I’ll use the local catalog for this request.", { record: false });
-    respondLocally(text);
+    if (view === initialView) respondLocally(text);
   } finally {
     feedback.hidden = true;
     send.disabled = false;

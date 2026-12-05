@@ -8,6 +8,17 @@ Open [Switchyard](https://switchyard-webmorph.vercel.app) in a fresh browser ses
 4. Ask **I urgently need a laptop under ₹50,000**. The slider and spec-heavy details give way to a budget form and order-review workflow. The catalog has zero matches at that price. Explicitly accept the nearest supported budget, then review a simulated order. The preview collects no personal or payment details.
 5. Ask **Compare coding laptops under ₹70,000**, then **Make those lighter and keep my budget**. The shortlist keeps the budget and workload. **Undo** restores the comparison. On a phone or with **Use larger text**, the comparison opens as stacked cards with full specs available on demand.
 
+## Two-minute judging script
+
+| Time | Action | What to point out |
+|---|---|---|
+| 0:00–0:20 | Start on Laptops. Search **Laptop for compiling on flights under 100k**. | Programming, travel and budget panels share the page. The navigation follows their order. Open a model's development specs or check its ports. |
+| 0:20–0:40 | Open Layout options, choose Programming picks and select **Prioritize section**. Select **Remember this layout**, then **Lock layout**. | A user preference affects the order. A locked department keeps that composition while product matches can change. Unlock before the next step. |
+| 0:40–1:05 | Ask chat **I urgently need a laptop under ₹50,000**. Accept the offered budget only if desired. | The shopper sees an honest empty result and controls the budget change. Order review collects no payment details. |
+| 1:05–1:30 | Choose **Restore saved layout**, then narrow the window or ask for larger text. | Previously selected constraints return. Lower-priority components collapse and the registered actions remain reachable. |
+| 1:30–1:50 | In Shoes, choose a size, add the shoe to Cart, then switch to Bags. Open the cart. | The item and chosen variant survive the department change. |
+| 1:50–2:00 | Show the measured comparison below. | State exactly which task, interactions and timings were measured. |
+
 The original sneaker storefront supplied the visual base and the first five shoe entries. WebMorph adds the catalog, intent detection, task-specific layouts, Gemini integration, and the reversible storefront transformations. Catalog prices, including the legacy sneakers, are sample INR values. Battery figures are listed capacities, and the demo does not claim inventory or delivery dates.
 
 ### AI shopping chat

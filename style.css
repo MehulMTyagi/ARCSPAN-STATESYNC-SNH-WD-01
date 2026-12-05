@@ -849,3 +849,15 @@ footer {
 #shopChatMode { display: block; color: #c7e8d8; font-size: .8rem; }
 #shopChatStatus { margin: 4px 0; color: var(--chat-muted); font-size: .84rem; }
 .shopChatInputRow button:disabled { opacity: .6; cursor: wait; }
+
+.basketButton { font: inherit; border: 1px solid #657469; cursor: pointer; background: #111; color: white; padding: 8px 12px; }
+#cartToggle { margin-right: 10px; }
+.cartLine { border-bottom: 1px solid #bbb; padding: 10px 0; }
+.cartLine p { margin: 4px 0; }
+#cartDialog form { display: inline-block; }
+#laptopResults > [data-component] + [data-component] { margin-top: 16px; border-top: 1px solid var(--workflow-line); padding-top: 14px; }
+#laptopResults > details > summary { cursor: pointer; padding: 8px 0; }
+#laptopResults .workflowActions { margin-top: 8px; }
+#laptopResults a.workflowButton { display: inline-block; color: white; }
+#layoutActions select { font: inherit; }
+body[data-density="compact"] #laptopResults > [data-component] { margin-block: 4px; }

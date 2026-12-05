@@ -1,0 +1,205 @@
+"use strict";
+
+let layoutPlan = [];
+const selectedProducts = {};
+const variantMemory = {};
+const componentMeta = id => WebMorph.registry.find(component => component.id === id);
+const feedback = () => preferences.feedback || {};
+const usage = () => preferences.componentUsage || {};
+function lockedLayout() {
+  const lock = preferences.locks?.[view.category];
+  return lock && laptopModes.includes(lock.mode) && WebMorph.validPlan(lock.panels, view.category) ? lock : null;
+}
+function snapshot() {
+  return structuredClone({ view, product: visible[index]?.id, variant: variantMemory[visible[index]?.id],
+    lock: lockedLayout(), feedback: feedback() });
+}
+function applySnapshot(saved) {
+  view = structuredClone(saved.view);
+  preferences.locks ||= {};
+  preferences.locks[view.category] = saved.lock || null;
+  preferences.feedback = { ...saved.feedback };
+  if (saved.product && saved.variant) variantMemory[saved.product] = saved.variant;
+  savePreferences();
+  rebuild(saved.product);
+}
+function planForView() {
+  if (!view.category || view.standard) return [];
+  const locked = lockedLayout();
+  if (locked) return locked.panels.filter(panel => visible.length || ["budget","quick"].includes(panel.id))
+    .map((panel, i) => ({ ...panel, expanded:panel.expanded && (i === 0 || !(view.readable || narrowComparison.matches)) }));
+  const signals = new Set(view.signals || []);
+  if (view.laptopMode !== "browse") signals.add(view.laptopMode);
+  if (view.filters.budget) signals.add("budget");
+  if (view.quick) signals.add("quick");
+  const intent = { objective:view.laptopMode, signals:[...signals], urgent:view.quick, budget:Number(view.filters.budget) || null,
+    constraints:view.filters, readable:view.readable };
+  const plan = WebMorph.compose(intent, { department:view.category, compact:narrowComparison.matches, hasProducts:Boolean(visible.length),
+    feedback:feedback(), history:usage(), hints:view.hints || [] });
+  return WebMorph.validPlan(plan, view.category) ? plan : [];
+}
+function panelPositions() {
+  return new Map([...document.querySelectorAll("[data-component]")].map(el => [el.getAttribute("data-component"), el.getBoundingClientRect().top]));
+}
+function animatePanels(before) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  document.querySelectorAll("[data-component]").forEach(el => {
+    const previousTop = before.get(el.getAttribute("data-component"));
+    const distance = previousTop === undefined ? 12 : previousTop - el.getBoundingClientRect().top;
+    if (distance && el.animate) el.animate([{ transform:"translateY(" + Math.max(-90, Math.min(90, distance)) + "px)", opacity:0.6 },
+      { transform:"translateY(0)", opacity:1 }], { duration:220, easing:"ease-out" });
+  });
+}
+function budgetPanel() {
+  if (!visible.length) return quickCheckout();
+  const lowest = [...visible].sort((a,b) => a.price - b.price)[0];
+  return '<section class="quickCheckout"><h2>Budget matches</h2><p>' + visible.length + ' within ' +
+    esc(money({ price:Number(view.filters.budget || lowest.price) })) + '. Lowest demo price is ' + esc(money(lowest)) +
+    '.</p>' + budgetForm() + detailsButton(lowest, "View lowest-priced match") + '</section>';
+}
+const panelRenderers = {
+  work: () => workloadList(false),
+  gaming: () => workloadList(true),
+  portable: () => travelList() + '<div class="workflowActions">' +
+    [["weight","Lightest first"], ["battery","Largest battery first"]].map(([sort,label]) =>
+      button(label, 'class="workflowButton" data-travel-sort="' + sort + '" aria-pressed="' + (sort === travelSort()) + '"')).join("") + '</div>',
+  quick: () => quickCheckout(),
+  budget: () => budgetPanel(),
+  compare: product => laptopComparison(product),
+  fit: product => '<h2>' + esc(product.name) + ' fit</h2><p>' + esc(product.fit || product.design) +
+    '</p><a class="workflowButton" href="#variants">Choose color and size</a>',
+  packing: product => '<h2>What fits in ' + esc(product.name) + '</h2><p>' + product.packing.map(esc).join(' · ') +
+    '</p><a class="workflowButton" href="#product">Check capacity and laptop fit</a>'
+};
+function renderWorkspace(product) {
+  const area = $("#laptopWorkflow");
+  const results = $("#laptopResults");
+  area.hidden = !layoutPlan.length;
+  if (area.hidden) { results.replaceChildren(); $("#laptopModes").replaceChildren(); return; }
+  const lead = componentMeta(layoutPlan[0].id).title;
+  const reasons = [];
+  if (view.filters.budget) reasons.push("budget " + money({price:Number(view.filters.budget)}));
+  if (view.quick) reasons.push("urgent purchase");
+  if (view.readable) reasons.push("larger text");
+  if (feedback()[layoutPlan[0].id] > 0) reasons.push("your preferred section");
+  if (usage()[layoutPlan[0].id]) reasons.push("previous interactions");
+  if (lockedLayout()) reasons.push("locked layout");
+  $("#laptopReason").textContent = lead + " first" + (reasons.length ? " · " + reasons.join(" · ") : " for this shopping goal") + ".";
+  const canCompare = view.category === "laptop" && visible.length > 1 && !layoutPlan.some(panel => ["compare","quick"].includes(panel.id));
+  $("#laptopModes").innerHTML = (canCompare ? button("Compare specs",'class="workflowButton" data-laptop-mode="compare"') : "") +
+    (previous ? button("Undo",'class="workflowButton" data-action="undo"') : "");
+  results.innerHTML = layoutPlan.map(panel => {
+    const meta = componentMeta(panel.id);
+    const content = panelRenderers[panel.id](product);
+    const attrs = ' id="panel-' + panel.id + '" data-component="' + panel.id + '"';
+    return panel.expanded ? '<section' + attrs + ' aria-label="' + esc(meta.title) + '">' + content + '</section>' :
+      '<details' + attrs + '><summary>' + esc(meta.title) + '</summary>' + content + '</details>';
+  }).join("");
+  updateComparisonDetails();
+}
+function layoutManagementControls() {
+  const saved = preferences.savedViews?.[view.category];
+  const restore = saved ? button("Restore saved layout",'data-layout-command="restore"') : "";
+  const lock = button(lockedLayout() ? "Unlock layout" : "Lock layout", 'data-layout-command="lock" aria-pressed="' + Boolean(lockedLayout()) + '"');
+  const choices = layoutPlan.map(panel => '<option value="' + panel.id + '">' + esc(componentMeta(panel.id).title) + '</option>').join("");
+  return lock + restore + (choices ? '<label>Section <select id="feedbackSection">' + choices + '</select></label>' +
+    button("Prioritize section",'data-layout-command="prefer"') + button("Lower priority",'data-layout-command="less"') : "");
+}
+document.addEventListener("click", event => {
+  if (!(event.target instanceof HTMLElement)) return;
+  const anchor = /** @type {HTMLAnchorElement|null} */ (event.target.closest('#shoppingSections a[href^="#panel-"]'));
+  if (anchor) {
+    const panel = document.getElementById(anchor.hash.slice(1));
+    if (panel instanceof HTMLDetailsElement) panel.open = true;
+  }
+  const active = event.target.closest("[data-component]")?.getAttribute("data-component") || anchor?.hash.slice(7);
+  if (componentMeta(active) && event.target.closest("a,button,summary")) {
+    preferences.componentUsage = { ...usage(), [active]:Math.min(5,(Number(usage()[active]) || 0) + 1) };
+    savePreferences();
+  }
+  const command = event.target.closest("[data-layout-command]")?.getAttribute("data-layout-command");
+  if (!command) return;
+  savePreviousView();
+  if (command === "restore") {
+    const saved = preferences.savedViews?.[view.category];
+    if (saved?.view?.category === view.category) applySnapshot(saved);
+  } else {
+    if (command === "lock") {
+      preferences.locks ||= {};
+      preferences.locks[view.category] = lockedLayout() ? null : { mode:laptopLayout(), panels:structuredClone(layoutPlan) };
+    } else {
+      const id = $("#feedbackSection")?.value;
+      if (!componentMeta(id)) return;
+      preferences.feedback = { ...feedback(), [id]:command === "prefer" ? 1 : -1 };
+    }
+    savePreferences();
+    rebuild(previous.product);
+  }
+  shopStatus(command === "restore" ? "Saved layout restored." : command === "lock" ?
+    (lockedLayout() ? "Layout locked for this department." : "Layout unlocked.") : "Section preference saved.");
+  $('[data-layout-command="' + command + '"]')?.focus({preventScroll:true});
+});
+
+const cartKey = "switchyard-cart-v1";
+let cart = [];
+let reviewingCart = false;
+try {
+  const stored = JSON.parse(localStorage.getItem(cartKey) || "[]");
+  if (Array.isArray(stored)) cart = stored.filter(line => line && allProducts.some(item => item.id === line.id) &&
+    [line.color,line.size].every(value => value == null || ["number","string"].includes(typeof value)) &&
+    Number.isInteger(line.quantity) && line.quantity > 0 && line.quantity <= 99);
+} catch {}
+function renderCart() {
+  const count = cart.reduce((sum,line) => sum + line.quantity,0);
+  $("#cartToggle").textContent = "Cart (" + count + ")";
+  $("#reviewCart").hidden = !count;
+  $("#cartItems").innerHTML = count ? cart.map((line, position) => {
+    const product = allProducts.find(item => item.id === line.id);
+    const choice = [productColorLabel(product,line.color),line.size && product.sizeSystem + " " + line.size].filter(Boolean);
+    return '<div class="cartLine"><strong>' + esc(product.name) + '</strong><p>' + esc(choice.join(" · ")) + '</p><p>' +
+      line.quantity + ' × ' + esc(money(product)) + '</p>' + button("Remove", 'data-cart-remove="' + position + '" aria-label="Remove ' + esc(product.name) + '"') + '</div>';
+  }).join("") : "<p>Your cart is empty.</p>";
+}
+function saveCart() {
+  try { localStorage.setItem(cartKey,JSON.stringify(cart)); } catch {}
+  renderCart();
+}
+function emptyCart() { cart = []; saveCart(); reviewingCart = false; }
+document.addEventListener("click", event => {
+  if (!(event.target instanceof HTMLElement)) return;
+  const control = event.target.closest("button");
+  if (!control) return;
+  if (control.matches("[data-add-cart]")) {
+    const product = visible[index];
+    if (!product) return;
+    if (product.sizes?.length && !size) {
+      shopStatus("Select a size to add these shoes to your cart.");
+      $(".sizes button")?.focus();
+      return;
+    }
+    const line = cart.find(item => item.id === product.id && item.color === color && item.size === size);
+    if (line) line.quantity = Math.min(99,line.quantity + 1);
+    else cart.push({ id:product.id, color, size, quantity:1 });
+    saveCart();
+    shopStatus(product.name + " added to cart.");
+  } else if (control.id === "cartToggle") {
+    renderCart();
+    $("#cartDialog").showModal();
+  } else if (control.hasAttribute("data-cart-remove")) {
+    cart.splice(Number(control.dataset.cartRemove),1);
+    saveCart();
+    ($("#cartItems button") || $("#cartDialog .checkoutCancel")).focus();
+  } else if (control.id === "reviewCart" && cart.length) {
+    $("#cartDialog").close();
+    const total = cart.reduce((sum,line) => sum + allProducts.find(item => item.id === line.id).price * line.quantity,0);
+    $("#checkoutProduct").textContent = "Shopping cart";
+    $("#checkoutVariant").hidden = true;
+    $("#checkoutPrice").textContent = money({price:total});
+    reviewingCart = true;
+    checkout.returnValue = "";
+    checkout.showModal();
+  }
+});
+renderCart();
+renderHome();
+rebuild();

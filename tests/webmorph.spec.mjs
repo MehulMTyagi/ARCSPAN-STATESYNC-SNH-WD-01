@@ -1,0 +1,174 @@
+import { test, expect } from "@playwright/test";
+import engine from "../webmorph.js";
+import catalog from "../manufacturer-catalog.js";
+
+async function search(page, text) {
+  const field = page.getByRole("textbox", {name:"Shopping goal"});
+  await field.fill(text);
+  await field.press("Enter");
+}
+async function options(page) {
+  await page.locator("#layoutFeedback details").evaluate(el => { el.open = true; });
+}
+const panels = page => page.locator("#laptopResults > [data-component]").evaluateAll(nodes => nodes.map(node => node.dataset.component));
+test.beforeEach(async ({page}) => {
+  await page.route("https://fonts.googleapis.com/**", route => route.abort());
+  await page.goto("/");
+});
+
+for (const [prompt, panel, destination] of [
+  ["Find a programming laptop","work","Development specs"],
+  ["I need a gaming laptop","gaming","Graphics & display"],
+  ["Find a laptop for travelling","portable","Ports & connectivity"]
+]) test(prompt, async ({page}) => {
+  await search(page,prompt);
+  expect(await panels(page)).toEqual([panel]);
+  await expect(page.locator("#shoppingSections a").first()).toHaveAttribute("href","#panel-" + panel);
+  await page.locator("#panel-" + panel + " [data-compare]").first().click();
+  await expect(page.getByRole("heading",{name:destination,exact:true}).last()).toBeVisible();
+  await expect(page.locator("#tech-compare")).toHaveCount(0);
+});
+
+test("budget and urgent purchase take distinct paths and require an explicit budget change", async ({page}) => {
+  await search(page,"laptops under ₹70,000");
+  expect(await panels(page)).toEqual(["budget"]);
+  await expect(page.locator(".slider")).toBeVisible();
+  await search(page,"I urgently need a laptop under ₹50,000");
+  expect(await panels(page)).toEqual(["quick"]);
+  await expect(page.locator(".slider")).toBeHidden();
+  await expect(page.locator("[data-checkout]")).toHaveCount(0);
+  await page.getByRole("button",{name:"Set budget to ₹58,990"}).click();
+  await page.locator("[data-checkout]").click();
+  await expect(page.locator("#checkoutPrice")).toHaveText("₹58,990");
+  await expect(page.locator("dialog input")).toHaveCount(0);
+  await page.getByRole("button",{name:"Complete demo order"}).click();
+  await expect(page.locator("#shoppingStatus")).toContainText("Demo order complete");
+});
+
+test("previously unseen compound goal composes modules and changes density in place", async ({page}) => {
+  await page.evaluate(() => { document.body.dataset.session = "same document"; });
+  await search(page,"Laptop for compiling on flights under 100k");
+  expect(await panels(page)).toEqual(expect.arrayContaining(["work","portable","budget"]));
+  await expect(page.locator("#panel-work")).toBeVisible();
+  await page.setViewportSize({width:360,height:780});
+  await expect(page.locator("#laptopResults > details:not([open])")).toHaveCount(2);
+  await page.locator('#shoppingSections [href="#panel-work"]').click();
+  await expect(page.locator("#panel-work h2")).toBeVisible();
+  await search(page,"make the text larger");
+  await expect(page.locator("body")).toHaveClass(/readableShop/);
+  await expect(page.locator("body")).toHaveAttribute("data-session","same document");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
+test("explicit feedback, saved composition, lock, undo and usage persist", async ({page}) => {
+  const query = "laptop for programming on flights";
+  await search(page,query);
+  await options(page);
+  await page.locator("#feedbackSection").selectOption("work");
+  await page.getByRole("button",{name:"Prioritize section"}).click();
+  expect((await panels(page))[0]).toBe("work");
+  await page.getByRole("button",{name:"Remember this layout"}).click();
+  await page.getByRole("button",{name:"Lock layout"}).click();
+  await search(page,"gaming laptop");
+  expect((await panels(page))[0]).toBe("work");
+  await page.getByRole("button",{name:"Unlock layout"}).click();
+  expect(await panels(page)).toEqual(["gaming"]);
+  await page.getByRole("button",{name:"Restore saved layout"}).click();
+  expect((await panels(page))[0]).toBe("work");
+  await page.locator("#panel-work [data-compare]").first().click();
+  await page.reload();
+  await search(page,query);
+  expect((await panels(page))[0]).toBe("work");
+  await expect(page.locator("#laptopReason")).toContainText("previous interactions");
+  await search(page,"gaming laptop");
+  await page.locator("#laptopModes [data-action=undo]").click();
+  expect((await panels(page))[0]).toBe("work");
+});
+
+test("shoe selection and cart survive department, layout, reload and simulated checkout", async ({page}) => {
+  await page.locator(".departmentNav [data-department=shoe]").click();
+  await page.getByRole("button",{name:"Navy Blue",exact:true}).click();
+  await page.locator(".sizes [data-size='42']").click();
+  await page.locator("[data-add-cart]").click();
+  await search(page,"find a laptop for frequent travel");
+  await page.locator(".departmentNav [data-department=shoe]").click();
+  await expect(page.locator(".colors [aria-pressed=true]")).toHaveText("Navy Blue");
+  await expect(page.locator(".sizes [aria-pressed=true]")).toHaveText("EU 42");
+  await page.reload();
+  await page.getByRole("button",{name:"Cart (1)",exact:true}).click();
+  await expect(page.locator("#cartItems")).toContainText("Navy Blue · EU 42");
+  await page.locator("#reviewCart").click();
+  await expect(page.locator("#checkoutPrice")).toHaveText("₹9,990");
+  await page.getByRole("button",{name:"Complete demo order"}).click();
+  await expect(page.locator("#cartToggle")).toHaveText("Cart (0)");
+});
+
+test("ambiguous search requests clarification and chat handles an offline provider", async ({page}) => {
+  await search(page,"shoes or laptops");
+  await expect(page.locator("#shoppingChoices button")).toHaveCount(2);
+  await page.locator("#shoppingChoices button").first().click();
+  await page.route("**/api/chat",route => route.fulfill({ status:503, json:{error:"Unavailable"} }));
+  await page.locator("#shopChatToggle").click();
+  await page.locator("#shopChatInput").fill("a bag for my 16-inch laptop");
+  await page.locator("#shopChatInput").press("Enter");
+  await expect(page.locator("#shopChatMode")).toHaveText("Local catalog mode");
+  expect(await panels(page)).toContain("packing");
+});
+
+test("a model plan uses registered hints only and omits an unsolicited comparison", async ({page}) => {
+  await page.route("**/api/chat",route => route.fulfill({json:{action:"shop",category:"laptop",mode:"work",components:["work","portable"],
+    reply:"Here are the development and travel options.",filters:{use:"Coding & work"}}}));
+  await page.locator("#shopChatToggle").click();
+  await page.locator("#shopChatInput").fill("I build software between client offices");
+  await page.locator("#shopChatInput").press("Enter");
+  await expect(page.locator("#shopChatMode")).toHaveText("AI shopping assistant");
+  expect(await panels(page)).toEqual(expect.arrayContaining(["work","portable"]));
+  expect(engine.validateHints(["work","unregistered"])).toEqual([]);
+  expect(engine.validPlan([{id:"work",score:24,expanded:true,actions:["unknown"]}],"laptop")).toBe(false);
+  expect(engine.validPlan([{id:"work",score:24,expanded:true,actions:["development"],style:"custom"}],"laptop")).toBe(false);
+});
+
+test("checkout and navigation preserve the original departments and motion preference", async ({page}) => {
+  await page.locator(".departmentNav [data-department=laptop]").click();
+  await expect(page.locator("#tech-compare")).toHaveCount(0);
+  await search(page,"Compare coding laptops under 70k");
+  await expect(page.locator("#tech-compare thead th")).toHaveCount(3);
+  await search(page,"Make those lighter and keep my budget");
+  await expect(page.locator("#laptopReason")).toContainText("70,000");
+  expect(await page.evaluate(() => document.getAnimations().filter(a => a.effect?.target?.hasAttribute("data-component")).length)).toBe(0);
+  await page.locator(".departmentNav [data-department=shoe]").click();
+  expect(await page.locator("#taskNav button").count()).toBe(catalog.shoe.length);
+  await search(page,"Altra shoes size 9");
+  await expect(page.locator("#panel-fit")).toBeVisible();
+});
+
+test("secondary navigation reaches the selected product's own specs", async ({page}) => {
+  await search(page,"A gaming laptop I can take on flights");
+  await page.locator("#panel-gaming [data-compare]").first().click();
+  await expect(page.locator("#graphicsDetails")).toBeFocused();
+  await page.locator("#panel-portable [data-compare]").first().click();
+  await expect(page.locator("#travelDetails")).toBeFocused();
+});
+
+test("task panels animate with motion enabled", async ({page}) => {
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.evaluate(() => {
+    window.panelAnimations = [];
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function(...args) {
+      if (this.hasAttribute("data-component")) window.panelAnimations.push(this.id);
+      return animate.apply(this,args);
+    };
+  });
+  await search(page,"Find a laptop for travelling");
+  expect(await page.evaluate(() => window.panelAnimations)).toContain("panel-portable");
+});
+
+test("an uncertain model decision asks for clarification before changing the view", async ({page}) => {
+  await page.route("**/api/chat",route => route.fulfill({json:{action:"shop",confidence:"uncertain",reply:"I need clarification.",category:"laptop",mode:"work"}}));
+  await page.locator("#shopChatToggle").click();
+  await page.locator("#shopChatInput").fill("something for the weekend");
+  await page.locator("#shopChatInput").press("Enter");
+  await expect(page.locator("#shopChatLog")).toContainText("Which matters most");
+  await expect(page.locator("#storeHome")).toBeVisible();
+});

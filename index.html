@@ -26,6 +26,7 @@
                 </form>
             </div>
             <div class="navItem">
+                <button type="button" class="basketButton" id="cartToggle">Cart (0)</button>
                 <button type="button" class="limitedOffer" data-action="store-picks">Store picks</button>
             </div>
         </div>
@@ -80,6 +81,7 @@
             <div class="colors" id="variants"></div>
             <div class="sizes"></div>
             <button class="productButton" type="button">BUY NOW!</button>
+            <button class="basketButton" type="button" data-add-cart>Add to cart</button>
             <div id="adaptiveDetails" hidden></div>
         </div>
     </div>
@@ -94,6 +96,9 @@
             <button class="checkoutCancel" value="cancel" autofocus>Cancel</button>
         </form>
     </dialog>
+    <dialog id="cartDialog" class="payment" aria-labelledby="cartTitle"><h2 id="cartTitle">Shopping cart</h2><div id="cartItems"></div>
+        <button type="button" class="basketButton" id="reviewCart">Review demo order</button>
+        <form method="dialog"><button class="checkoutCancel">Close cart</button></form></dialog>
     <div id="layoutFeedback" hidden>
         <details><summary>Layout options</summary><div class="shopControls" id="layoutActions"></div></details>
     </div>
@@ -134,7 +139,7 @@
                 <h1 class="fMenuTitle">Subscribe to our newsletter</h1>
                 <div class="fMail">
                    <form action="https://formsubmit.co/mehultyagi10@gmail.com" method="POST">
-                    <input type="email" id="email" name="email" placeholder="your@email.com" class="fInput">
+                    <input type="email" id="email" aria-label="Newsletter email address" name="email" placeholder="your@email.com" class="fInput">
                     <button type="submit" class="fButton">Join!</button>
                     </form>
                 </div>
@@ -169,7 +174,9 @@
         </form>
     </section>
     <script src="./manufacturer-catalog.js"></script>
+    <script src="./webmorph.js"></script>
     <script src="./app.js"></script>
+    <script src="./workspace.js"></script>
     <script src="./shopping-chat.js"></script>
 </body>
 
