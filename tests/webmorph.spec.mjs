@@ -38,7 +38,9 @@ test("travel places the workspace beside the showcase while gaming leads with sp
   const side = await workflow.boundingBox();
   const showcase = await carousel.boundingBox();
   expect(showcase.x).toBeGreaterThan(side.x + side.width - 2);
-  expect(Math.abs(showcase.y - side.y)).toBeLessThan(2);
+  const switcher = await page.locator("#taskNav").boundingBox();
+  expect(Math.abs(switcher.y - side.y)).toBeLessThan(2);
+  expect(Math.abs(showcase.y - (switcher.y + switcher.height))).toBeLessThan(2);
   await expect(page.locator(".slider + #productHighlights + #product")).toBeVisible();
 
   await search(page, "I need a gaming laptop");
@@ -60,6 +62,7 @@ test("budget and urgent purchase take distinct paths and require an explicit bud
   await search(page,"I urgently need a laptop under ₹50,000");
   expect(await panels(page)).toEqual(["quick"]);
   await expect(page.locator(".slider")).toBeHidden();
+  await expect(page.locator("#taskNav")).toBeHidden();
   await expect(page.locator("[data-checkout]")).toHaveCount(0);
   await page.getByRole("button",{name:"Set budget to ₹58,990"}).click();
   await page.locator("[data-checkout]").click();
@@ -299,9 +302,12 @@ test("changed highlights animate below the carousel and respect reduced motion",
 });
 
 test("key details stay directly between the carousel and purchase section in every department", async ({page}) => {
-  const purchase = page.locator(".slider + #productHighlights + #product");
+  const switcher = page.locator("#productShowcase > #taskNav:has(+ .slider)");
+  const purchase = page.locator("#taskNav + .slider + #productHighlights + #product");
+  await expect(switcher).toBeHidden();
   await page.locator(".departmentNav [data-department=laptop]").click();
   await expect(purchase).toBeVisible();
+  await expect(switcher).toBeVisible();
   await search(page, "Travel friendly laptop");
   await expect(page.locator(".slider + #productHighlights .featureTitle").first()).toHaveText("Weight");
   await search(page, "Gaming laptop");
@@ -314,6 +320,7 @@ test("key details stay directly between the carousel and purchase section in eve
     await expect(purchase).toBeVisible();
     await search(page, query);
     await expect(page.locator(panel)).toBeVisible();
+    await expect(switcher).toBeVisible();
     await expect(purchase).toBeVisible();
     await expect(purchase.getByRole("button", {name:"BUY NOW!"})).toBeVisible();
   }
