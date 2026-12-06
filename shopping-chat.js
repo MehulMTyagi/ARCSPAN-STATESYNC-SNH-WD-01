@@ -6,11 +6,8 @@ const chatInput = $("#shopChatInput");
 const chatLog = $("#shopChatLog");
 const chatHistory = [];
 let chatPending = false;
-const starterPrompts = [
-  "Find a laptop for programming",
-  "Find a laptop for frequent travel",
-  "I urgently need a laptop under ₹50,000"
-];
+const assistancePrompts = ["Help me choose", "Show technical specs"];
+const starterPrompts = [...assistancePrompts, "Find a laptop for frequent travel"];
 
 function addChatMessage(text, { user = false, actions = [], sources = [], record = true } = {}) {
   if (record) {
@@ -171,6 +168,10 @@ function respondLocally(text) {
     addChatMessage("Which department should I open first?", {
       actions: plan.categories.map((category) => ({ label: categoryNames[category], run: () => applyChatPlan(plan, category) }))
     });
+  } else if (plan.intent.expertise) {
+    addChatMessage("What are you shopping for?", {
+      actions: categoryKeys.map((category) => ({ label:categoryNames[category], run:() => applyChatPlan(plan, category) }))
+    });
   } else {
     addChatMessage("I can help you shop for laptops, bags, shoes, headphones, and monitors. Tell me the product and what matters to you, such as budget, size, or weight.");
   }
@@ -277,7 +278,7 @@ async function submitChat(raw) {
   addChatMessage(text, { user: true });
   const mode = $("#shopChatMode");
   mode.hidden = false;
-  if (location.protocol === "file:") {
+  if (location.protocol === "file:" || assistancePrompts.some(prompt => prompt.toLowerCase() === text.toLowerCase())) {
     mode.textContent = "Local catalog mode";
     respondLocally(text);
     return;

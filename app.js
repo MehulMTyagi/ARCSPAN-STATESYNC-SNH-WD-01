@@ -36,8 +36,8 @@ function detect(text) {
   const deadline = /\b(?:today|same.day|tonight)\b/.test(normalized) ? "today" :
     /\b(?:this week|by the weekend|within a week)\b/.test(normalized) ? "this week" :
     delivery ? "flexible" : null;
-  const expertise = /\b(beginner|first.time|new to|explain simply|simplify)\b/.test(normalized) ? "beginner" :
-    /\b(expert|advanced|technical breakdown|full specs|technical specs)\b/.test(normalized) ? "expert" : null;
+  const expertise = /\b(beginner|first.time|new to|explain simply|simplify|help me (?:choose|decide|pick)|what should i look for)\b/.test(normalized) ? "beginner" :
+    /\b(expert|advanced|technical breakdown|full specs|technical specs|(?:show|see) (?:me )?(?:the )?(?:specs|specifications))\b/.test(normalized) ? "expert" : null;
   const tradeoffs = /\b(trade[- ]?offs?|balance weight|weight versus|weight vs)\b/.test(normalized);
   const recommendations = /\b(recommend\w*|suggest\w*|top picks)\b/.test(normalized);
   const compound = choices.length > 1 && !/\bor\b/.test(normalized) &&
@@ -161,7 +161,7 @@ function department(category, request = null, productId = null, followUp = false
   const requestedMode = request?.quick && request?.laptopMode !== "compare" ? "quick" : request?.laptopMode;
   const laptopMode = category === "laptop" ? requestedMode ||
     (followUp && !(request?.flexible && view.laptopMode === "quick") ? view.laptopMode : "browse") : "browse";
-  const standard = followUp ? view.standard && !request?.laptopMode : Boolean(preferences[category]) && !request?.laptopMode;
+  const standard = (followUp ? view.standard : Boolean(preferences[category])) && !request?.laptopMode && !request?.expertise;
   const carrySignals = followUp && (!request?.laptopMode || request.laptopMode === "quick") ? (view.signals || []).filter(signal =>
     !(request?.flexible && signal === "quick") &&
     !(request?.expertise && ["guide","specs"].includes(signal))) : [];
@@ -711,6 +711,8 @@ function renderCurrent(reset) {
 function renderLayoutOptions() {
   if (!view.category) return;
   $("#layoutActions").innerHTML = button(view.standard ? "Use adapted layout" : "Use standard layout", 'data-action="layout"') +
+    button("Help me choose", 'data-action="shopping-guide"') +
+    button("Show technical specs", 'data-action="technical-specs"') +
     layoutManagementControls() + button("Remember this layout", 'data-action="remember"') +
     button(view.quick ? "Show full details" : "Show quick view", 'data-action="quick"') +
     button(view.readable ? "Use standard text" : "Use larger text", 'data-action="readable" aria-pressed="' + view.readable + '"') +
@@ -914,6 +916,18 @@ document.addEventListener("click", (event) => {
     else if (view.category === "laptop") view = { ...view, quick: !view.quick, signals:(view.signals || []).filter(signal => signal !== "quick"), laptopMode: view.quick ? "browse" : "quick", standard: false, rank: null };
     else view = { ...view, quick: !view.quick };
     rebuild(p?.id);
+  } else if (action === "shopping-guide" || action === "technical-specs") {
+    const guide = action === "shopping-guide";
+    department(view.category, { expertise:guide ? "beginner" : "expert", flexible:view.quick }, null, true);
+    const target = $(guide ? "#panel-guide" : "#panel-specs");
+    if (target) {
+      if (target instanceof HTMLDetailsElement) target.open = true;
+      const heading = target.querySelector("h2");
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus();
+      }
+    } else $('[data-action="' + action + '"]')?.focus({ preventScroll:true });
   } else if (action === "readable") {
     setReadable(!view.readable);
     $('[data-action="readable"]').focus({ preventScroll: true });

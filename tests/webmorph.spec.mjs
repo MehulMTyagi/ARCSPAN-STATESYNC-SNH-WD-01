@@ -513,3 +513,22 @@ test("AI shopping changes wait while the shopper edits a budget", async ({page})
   await search(page, "laptops under 90k");
   await expect(page.locator("#quickBudgetInput")).toHaveValue("76666");
 });
+
+test("plain-language shopping assistance is discoverable and keeps the active budget", async ({page}) => {
+  await page.locator("#shopChatToggle").click();
+  await page.locator("#shopChat").getByRole("button", {name:"Help me choose", exact:true}).click();
+  await page.locator("#shopChat").getByRole("button", {name:"Laptops", exact:true}).click();
+  await expect(page.locator("#panel-guide")).toBeVisible();
+  await page.locator("#shopChatClose").click();
+
+  await search(page, "laptops under 85000");
+  await page.locator("#layoutFeedback summary").click();
+  await page.locator("#layoutActions").getByRole("button", {name:"Show technical specs"}).click();
+  await expect(page.locator("#panel-specs h2")).toBeFocused();
+  await expect(page.locator("#quickBudgetInput")).toHaveValue("85000");
+  await expect(page.locator("#panel-guide")).toHaveCount(0);
+
+  await search(page, "Help me choose");
+  await expect(page.locator("#panel-guide")).toBeVisible();
+  await expect(page.locator("#panel-specs")).toHaveCount(0);
+});
