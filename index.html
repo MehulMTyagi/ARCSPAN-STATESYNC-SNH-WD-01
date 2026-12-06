@@ -25,7 +25,7 @@
         <button type="submit" class="searchSubmit" aria-label="Search"><img src="/img/search.png" width="20" height="20" alt=""></button>
       </form>
       <div class="header-links">
-        <button id="syncToggle" class="basketButton" data-action="sync" aria-haspopup="dialog">StateSync</button>
+        <button id="syncToggle" class="basketButton" data-action="sync" aria-haspopup="dialog" aria-controls="syncDialog"><span id="syncIndicator" aria-hidden="true"></span>StateSync</button>
         <button id="cartToggle" class="basketButton" data-action="cart">Cart (0)</button>
         <button type="button" class="limitedOffer" data-action="store-picks">Store picks</button>
       </div>
@@ -34,10 +34,6 @@
   </header>
 
   <aside id="connection" class="connection" role="status" hidden></aside>
-  <aside id="recovery" class="wrap recovery" aria-labelledby="recoveryTitle" hidden>
-    <div><h2 id="recoveryTitle">Resume shopping?</h2><p id="recoverySummary"></p></div>
-    <div class="actions"><button data-action="resume">Resume previous session</button><button data-action="fresh">Start new browsing</button><button data-action="dismiss">Dismiss</button></div>
-  </aside>
   <p id="shopNotice" class="wrap notice" role="status" hidden></p>
 
   <main aria-busy="true">
@@ -75,7 +71,6 @@
     </section>
 
     <section id="product" aria-labelledby="detailTitle" hidden>
-      <div class="actions product-nav"><button data-route="browse">Back to results</button><button id="productCompare" data-route="compare">Compare (0)</button></div>
       <nav id="taskNav" class="navBottom productNames" aria-label="Product names"></nav>
       <div class="slider" id="productHero" tabindex="0" aria-label="Product carousel">
         <div class="sliderWrapper" id="sliderTrack"></div>
@@ -126,16 +121,32 @@
   </dialog>
   <dialog class="panel sync-panel" id="syncDialog" aria-labelledby="syncTitle">
     <div class="section-bar"><h2 id="syncTitle">StateSync Manager</h2><button data-close="syncDialog">Close</button></div>
-    <p id="syncStatus" role="status"></p><p id="syncNotice" role="status"></p>
+    <div class="sync-overview">
+      <p id="syncStatus" role="status"></p>
+      <p id="syncConnection"></p>
+      <dl id="syncMeta">
+        <div><dt>Current device</dt><dd id="syncDevice"></dd></div>
+        <div><dt>Current browser</dt><dd id="syncBrowser"></dd></div>
+        <div><dt>Last successful sync</dt><dd id="syncLast"></dd></div>
+        <div><dt>Pending operations</dt><dd id="syncPending"></dd></div>
+        <div><dt>Unresolved conflicts</dt><dd id="syncConflicts"></dd></div>
+        <div><dt>Other registered devices</dt><dd id="syncOtherDevices"></dd></div>
+      </dl>
+    </div>
+    <p id="syncNotice" role="status"></p><p id="syncError" role="status"></p>
     <form id="authForm" class="auth">
-      <p>Sign in on another device to recover this shopping session.</p>
+      <p>Sign in with the same email on any device to pick up where you left off.</p>
       <label>Email <input name="email" type="email" autocomplete="username" required></label>
       <label>Password <input name="password" type="password" minlength="8" autocomplete="current-password" required></label>
       <div class="actions"><button value="login">Sign in</button><button value="register">Create account</button></div>
     </form>
-    <div class="actions" id="cloudActions" hidden><button data-action="sync-now">Synchronize now</button><button data-action="logout">Sign out</button></div>
-    <div id="syncMeta"></div>
-    <div class="actions"><button data-action="resume-latest">Resume latest session</button><button data-action="fresh">Start new browsing</button></div>
+    <section id="cloudActions" hidden aria-label="Account">
+      <p id="syncAccount"></p>
+      <div class="actions"><button id="syncNow" data-action="sync-now" class="primary">Synchronize now</button><button id="syncRetry" data-action="sync-now" hidden>Retry synchronization</button><button data-action="logout">Sign out</button></div>
+    </section>
+    <details id="recoveryDetails"><summary>Available recovery sessions <span id="syncRecoveryCount"></span></summary>
+      <p id="syncRecoverySummary"></p><button id="syncResume" data-action="resume-latest" hidden>Resume session</button>
+    </details>
     <details><summary>Registered devices</summary><div id="deviceList"></div></details>
     <details id="historyDetails"><summary>Session history</summary><div id="historyList"></div></details>
     <details id="conflictDetails"><summary>Resolve conflicts</summary><div id="conflictsList"></div></details>

@@ -45,7 +45,8 @@ test("refresh restores results, filters, search draft, product variant, comparis
   await expect(page.locator("#productTitle")).toHaveText("Travel Pack 4 28L");
   await expect(page.getByRole("combobox",{name:"Color",exact:true}).locator("option:checked")).toHaveText("Navy");
   await expect(page.getByRole("searchbox")).toHaveValue("unfinished draft");
-  await expect(page.locator("#productCompare")).toHaveText("Compare (1)");
+  await expect(page.getByRole("button",{name:"Remove comparison",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Back to results",exact:true})).toHaveCount(0);
   await expect(page.locator("#specificationPanel")).toBeVisible();
   await expect(page.locator("#cartToggle")).toHaveText("Cart (2)");
   await beginReview(page,true);
@@ -108,9 +109,16 @@ test("recovers an older guest session and discards an unavailable product safely
   }
   await rewrite({old,missing:false});
   await page.reload();
-  await expect(page.locator("#recovery")).toBeVisible();
-  await page.getByRole("button",{name:"Resume previous session"}).click();
   await expect(page.locator("#catalogTitle")).toContainText("travel pack");
+  await expect(page.getByRole("button",{name:"Start new browsing"})).toHaveCount(0);
+  await page.locator("#syncToggle").click();
+  await expect(page.getByRole("dialog",{name:"StateSync Manager"})).toBeVisible();
+  await expect(page.locator("#syncConnection")).toHaveText("Online");
+  await page.locator("#recoveryDetails summary").click();
+  await expect(page.locator("#syncRecoverySummary")).toContainText("travel pack");
+  await expect(page.getByRole("button",{name:"Resume session",exact:true})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#syncToggle")).toBeFocused();
   await rewrite({old,missing:true});
   await page.reload();
   await expect(page.locator("#home")).toBeVisible();

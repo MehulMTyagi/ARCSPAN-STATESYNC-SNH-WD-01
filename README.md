@@ -25,7 +25,7 @@ The browser sends the affected fields, observed values, device and session IDs, 
 
 - Cart quantities are independent per product variant. Independent edits merge. Concurrent writes to the same variant are surfaced as conflicts. A stale quantity cannot silently restore a removed line.
 - Search and filters are independent fields. If the server still has the observed value, the change is applied. If both changes agree, the operation succeeds. Otherwise the manager displays both values and lets the shopper choose. Stale conflict resolutions remain open with the latest cloud value.
-- Navigation is a coherent group containing route, department, product, previous product, tab, image, and semantic scroll anchor. Product choices use per-product fields. Remote changes offer recovery rather than steering an active tab.
+- Navigation is a coherent group containing route, department, product, previous product, tab, image, and semantic scroll anchor. Product choices use per-product fields. StateSync automatically restores the last synchronized account session after email sign-in or a browser restart. Subsequent changes from other devices are available through the header’s StateSync Manager while the active tab stays in place.
 - Confirmation uses an order UUID. The PostgreSQL transaction recalculates the total from its catalog and records the result once, then updates cart lines and clears the review. A repeated request returns the existing outcome. Restoration never completes an order.
 - Local history is bounded to 30 entries. PostgreSQL retains the latest 40 meaningful snapshots and returns the most recent 20. Operation receipts are retained to support retry deduplication. History restoration leaves today's cart intact and does not replay purchases.
 
@@ -62,7 +62,7 @@ The inspector is available through `?demo=1` after sign-in and can see only the 
 | State capture | Schema tests and browser exercises for query, unsent draft, filters, navigation, variants, comparison, cart, and review. |
 | State synchronization | Hosted Supabase login and authenticated PostgreSQL RPC, durable queued edits, acknowledgments and retry. |
 | Conflict resolution | Real PostgreSQL transaction tests for independent cart changes, conflicting filters, explicit resolution and duplicate operation IDs. |
-| Cross-device recovery | Authenticated browser-context test resumes the stored product, photo/color and specifications with an explicit recovery prompt. |
+| Cross-device recovery | Authenticated browser-context test automatically resumes the stored product, photo/color and specifications without a recovery prompt. |
 | Offline/online transition | Persistent-browser reopen with the cached shell and offline cart edits; cloud test reconnects a queued offline device. |
 | Unfinished workflows | Guided demo checkout resumes the review and delivery selection without placing an order. Database tests reject duplicate completion. |
 

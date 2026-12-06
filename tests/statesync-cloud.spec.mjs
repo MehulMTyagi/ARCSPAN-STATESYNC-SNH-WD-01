@@ -9,9 +9,10 @@ async function signIn(page,emailAddress=email,pass=password) {
   await page.getByLabel("Email",{exact:true}).fill(emailAddress);
   await page.getByLabel("Password",{exact:true}).fill(pass);
   await page.getByRole("button",{name:"Sign in",exact:true}).click();
-  await expect(page.locator("#cloudActions")).toBeVisible({timeout:20000});
+  await expect(page.locator("#syncDialog")).toBeHidden({timeout:20000});
+  await expect(page.locator("#syncAccount")).toHaveText(emailAddress);
   await expect(page.locator("#syncStatus")).toContainText(/Synchronized|Conflict detected/,{timeout:20000});
-  await page.locator('#syncDialog [data-close]').click();
+
 }
 async function search(page,query) {
   await page.getByRole("searchbox").fill(query);
@@ -25,7 +26,7 @@ async function price(page,value) {
 }
 async function synced(page) {
   await expect(page.locator("#syncStatus")).toContainText(/Synchronized|Conflict detected/,{timeout:25000});
-  await expect(page.locator("#syncMeta")).toContainText("Pending: 0",{timeout:25000});
+  await expect(page.locator("#syncPending")).toHaveText("0",{timeout:25000});
 }
 
 test("real Supabase restores between desktop and mobile, reconciles offline cart edits and isolates accounts",async({browser})=>{
@@ -38,7 +39,6 @@ test("real Supabase restores between desktop and mobile, reconciles offline cart
     url.searchParams.set("demo","1");
     await a.goto(url.href);
     await signIn(a);
-    if(await a.locator("#recovery").isVisible()) await a.getByRole("button",{name:"Resume previous session"}).click();
     if(await a.locator("#checkoutDialog").isVisible()) await a.getByRole("button",{name:"Close checkout",exact:true}).click();
     const baseline=9000+Date.now()%5000;
     await search(a,"travel pack");
@@ -57,12 +57,11 @@ test("real Supabase restores between desktop and mobile, reconciles offline cart
 
     await b.goto(url.href);
     await signIn(b);
-    await expect(b.locator("#recovery")).toBeVisible({timeout:20000});
-    await expect(b.locator("#recoverySummary")).toContainText("Travel Pack 4 28L");
-    await b.getByRole("button",{name:"Resume previous session"}).click();
     await expect(b.locator("#productTitle")).toHaveText("Travel Pack 4 28L");
     await expect(b.getByRole("combobox",{name:"Color",exact:true}).locator("option:checked")).toHaveText("Olive");
     await expect(b.locator("#specificationPanel")).toBeVisible();
+    await b.locator("#cartToggle").click();
+    await b.getByRole("button",{name:"Resume demo checkout",exact:true}).click();
     await expect(b.locator("#checkoutContent")).toContainText("Pickup preview");
     await expect(b.getByRole("button",{name:"Complete demo order"})).toBeVisible();
     await b.getByRole("button",{name:"Close checkout",exact:true}).click();
@@ -72,7 +71,6 @@ test("real Supabase restores between desktop and mobile, reconciles offline cart
         const c=await crossBrowser.newPage({viewport:{width:900,height:750}});
         await c.goto(url.href);
         await signIn(c);
-        await c.getByRole("button",{name:"Resume previous session"}).click();
         await expect(c.locator("#productTitle")).toHaveText("Travel Pack 4 28L");
         await expect(c.getByRole("combobox",{name:"Color",exact:true}).locator("option:checked")).toHaveText("Olive");
       } finally {await crossBrowser.close();}
@@ -80,9 +78,9 @@ test("real Supabase restores between desktop and mobile, reconciles offline cart
 
     await desktop.setOffline(true);
     await a.getByRole("button",{name:"Add to cart"}).click();
-    await a.getByRole("button",{name:"Back to results"}).click();
+    await search(a,"travel pack");
     await price(a,baseline+100);
-    await b.getByRole("button",{name:"Back to results"}).click();
+    await search(b,"travel pack");
     await price(b,baseline+200);
     await b.locator("#results").getByRole("button",{name:"View Travel Pack 4 35L"}).click();
     await b.getByRole("button",{name:"Add to cart"}).click();
@@ -90,7 +88,7 @@ test("real Supabase restores between desktop and mobile, reconciles offline cart
 
     await desktop.setOffline(false);
     await expect(a.locator("#syncStatus")).toContainText("Conflict detected",{timeout:30000});
-    await expect(a.locator("#syncMeta")).toContainText("Pending: 0",{timeout:30000});
+    await expect(a.locator("#syncPending")).toHaveText("0",{timeout:30000});
     await a.locator("#syncToggle").click();
     await a.locator("#conflictDetails summary").click();
     const conflict=a.locator("#conflictsList .sync-row").filter({has:a.getByText("filter.min",{exact:true})}).first();
@@ -113,12 +111,43 @@ test("real Supabase restores between desktop and mobile, reconciles offline cart
     await expect(a.locator("#cartItems")).toContainText("Travel Pack 4 35L");
     await a.getByRole("button",{name:"Close cart",exact:true}).click();
 
+    // Keep the search filters while browsing a shoe, then reopen the account on both devices.
+    await search(b,"travel pack");
+    const newMin = baseline + 300;
+    await price(b,newMin);
+    await b.locator("#departments").getByRole("button",{name:"Shoes",exact:true}).click();
+    await expect(b.locator("#size option").nth(1)).toBeAttached();
+    await b.locator("#color").selectOption({index:1});
+    await b.locator("#size").selectOption({index:1});
+    const title = await b.locator("#productTitle").textContent();
+    const [color,size] = await Promise.all([b.locator("#color").inputValue(),b.locator("#size").inputValue()]);
+    await b.getByRole("searchbox").fill("shoe shopping draft");
+    await synced(b);
+    await b.reload();
+    await expect(b.locator("#productTitle")).toHaveText(title);
+    await expect(b.locator("#color")).toHaveValue(color);
+    await expect(b.locator("#size")).toHaveValue(size);
+    await synced(b);
     await a.locator("#syncToggle").click();
+    await a.getByRole("button",{name:"Sign out",exact:true}).click();
+    await expect(a.getByRole("button",{name:"Sign in",exact:true})).toBeVisible();
+    await a.locator("#syncDialog [data-close]").click();
+    await signIn(a);
+    await expect(a.locator("#productTitle")).toHaveText(title);
+    await expect(a.locator("#color")).toHaveValue(color);
+    await expect(a.locator("#size")).toHaveValue(size);
+    await expect(a.getByRole("searchbox")).toHaveValue("shoe shopping draft");
+    await a.locator("#cartToggle").click();
+    await expect(a.locator("#cartItems")).toContainText("Travel Pack 4 28L");
+    await a.getByRole("button",{name:"Close cart",exact:true}).click();
+    await search(a,"travel pack");
+    await expect(a.getByLabel("Min price (₹)",{exact:true})).toHaveValue(String(newMin));
+    await a.locator("#syncToggle").click();
+    await expect(a.locator("#syncOtherDevices")).not.toHaveText("0");
     await a.getByRole("button",{name:"Sign out",exact:true}).click();
     await expect(a.getByRole("button",{name:"Sign in",exact:true})).toBeVisible();
     await a.locator("#syncDialog [data-close]").click();
     await signIn(a,otherEmail,otherPassword);
     await expect(a.locator("#cartToggle")).toHaveText("Cart (0)");
-    await expect(a.locator("#recoverySummary")).not.toContainText("Travel Pack");
   } finally {await desktop.close();await mobile.close();await edge?.close();}
 });

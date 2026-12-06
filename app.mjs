@@ -207,9 +207,9 @@ function renderCheckout() {
 function status() {
   if(!sync.db) return "Local storage unavailable";
   if(!navigator.onLine) return "Offline — changes saved locally";
-  if(sync.record.cloud?.conflicts?.length) return "Conflict detected";
   if(sync.status==="Synchronization failed") return sync.status;
   if(sync.inFlight) return "Synchronizing";
+  if(sync.record.cloud?.conflicts?.length) return "Conflict detected";
   if(sync.record.queue.length) return "Pending synchronization";
   if(sync.account&&sync.record.lastSync) return "Synchronized";
   return sync.account?sync.status:"Saved on this device";
@@ -226,24 +226,47 @@ function describeOffer(offer) {
     state.query&&"Search: "+state.query,items.get(state.nav?.product)?.name,"Cart: "+cartLines(state).reduce((sum,line)=>sum+line.quantity,0),
     state.checkout?(state.checkout.stage==="review"?"Order review":"Delivery selection"):"Browsing"].filter(Boolean).join(" · ");
 }
+function latestRecovery() {
+  if (sync.offer) return sync.offer;
+  return sync.hasSession(s()) && sync.record.updatedAt
+    ? {source:"local",state:s(),at:sync.record.updatedAt} : null;
+}
+function setText(id,value) {
+  const node=el(id);
+  if(node.textContent!==value) node.textContent=value;
+}
 function manager() {
   const cloud=sync.record.cloud, info=sync.describe(), label=status();
   el("connection").hidden=navigator.onLine;
   el("connection").textContent="Offline. You are browsing the cached demo catalog.";
-  el("recovery").hidden=!ready||!sync.offer;
-  el("recoverySummary").textContent=describeOffer(sync.offer);
+  const recovery=latestRecovery(), history=historyRows(), devices=cloud?.devices||[];
   el("syncToggle").setAttribute("aria-label","StateSync. "+label);
-  el("syncStatus").textContent=label;
+  el("syncIndicator").dataset.state=!navigator.onLine?"offline":label==="Synchronized"?"ready":
+    label==="Synchronization failed"||label==="Conflict detected"?"attention":"pending";
+  setText("syncStatus",label);
+  setText("syncConnection",navigator.onLine?"Online":"Offline");
+  setText("syncDevice",info.platform+" · This device");
+  setText("syncBrowser",info.browser);
+  setText("syncLast",date(sync.record.lastSync));
+  setText("syncPending",String(sync.record.queue.length));
+  setText("syncConflicts",String(cloud?.conflicts?.length||0));
+  setText("syncOtherDevices",String(devices.filter(device=>device.device_id!==sync.device).length));
+  setText("syncAccount",sync.account?.email||"");
+  setText("syncError",sync.lastError);
+  setText("syncRecoveryCount","("+((recovery?1:0)+history.length)+")");
+  setText("syncRecoverySummary",recovery?describeOffer(recovery):"No saved shopping session yet.");
   el("authForm").hidden=Boolean(sync.account);
   el("cloudActions").hidden=!sync.account;
-  el("syncMeta").textContent=[info.browser+" on "+info.platform,"Last successful sync: "+date(sync.record.lastSync),
-    "Pending: "+sync.record.queue.length,"Conflicts: "+(cloud?.conflicts?.length||0)].join(" · ");
-  if(sync.lastError) el("syncNotice").textContent=sync.lastError;
+  el("syncNow").disabled=!navigator.onLine||sync.inFlight;
+  el("syncRetry").hidden=label!=="Synchronization failed";
+  el("syncRetry").disabled=el("syncNow").disabled;
+  el("syncResume").hidden=!recovery;
+  el("syncResume").disabled=Boolean(sync.record.queue.length&&recovery?.source==="cloud");
   el("largeText").checked=s().appearance;
   if(!["deviceList","historyList","conflictsList"].some(id=>el(id).contains(document.activeElement))) {
-    el("deviceList").innerHTML=(cloud?.devices||[]).map(d=>'<p class="sync-row">'+html(d.browser+" on "+d.platform+
-      (d.device_id===sync.device?" (this device)":"")+" · Last active "+date(d.seen_at))+"</p>").join("")||"<p>Sign in to see registered devices.</p>";
-    el("historyList").innerHTML=historyRows().map(row=>'<div class="sync-row section-bar"><span>'+html(row.reason+" · "+date(row.at))+
+    el("deviceList").innerHTML=devices.map(d=>'<p class="sync-row">'+html(d.browser+" on "+d.platform+
+      (d.device_id===sync.device?" (this device)":"")+" · Last active "+date(d.seen_at))+"</p>").join("")||(sync.account?"<p>No devices reported yet.</p>":"<p>Sign in to see registered devices.</p>");
+    el("historyList").innerHTML=history.map(row=>'<div class="sync-row section-bar"><span>'+html(row.reason+" · "+date(row.at))+
       "</span>"+button("Restore browsing state",'data-history="'+html(row.id)+'"')+"</div>").join("")||"<p>No recoverable history yet.</p>";
     el("conflictsList").innerHTML=(cloud?.conflicts||[]).map(c=>'<div class="sync-row"><strong>'+html(c.field)+'</strong><p>This device: '+
       html(JSON.stringify(c.local_value))+'</p><p>Cloud: '+html(JSON.stringify(c.remote_value))+'</p><div class="actions">'+
@@ -257,7 +280,7 @@ function manager() {
 }
 function draw(reason) {
   const state=s(), nav=state.nav;
-  if(reason==="silent") return;
+  if(reason==="silent") {if(el("syncDialog").open)manager();return;}
   if(reason!=="status"&&reason!=="sync") {
     document.body.classList.toggle("large",state.appearance);
     if(document.activeElement!==el("searchInput")||["restore","cleared","loaded"].includes(reason)) el("searchInput").value=state.draft;
@@ -268,7 +291,7 @@ function draw(reason) {
     if(!el("catalog").hidden) renderCatalog(state);
     if(!el("product").hidden) renderProduct(state,current());
     if(!el("comparison").hidden) renderCompare(state);
-    for(const id of ["compareLink","productCompare"]) el(id).textContent="Compare ("+state.compare.length+")";
+    el("compareLink").textContent="Compare ("+state.compare.length+")";
     el("shortlistLink").textContent="Shortlist ("+state.shortlist.length+")";
     document.querySelectorAll("#departments button").forEach(node=>node.setAttribute("aria-pressed",String(node.dataset.department===nav.department)));
   }
@@ -424,7 +447,9 @@ el("authForm").addEventListener("submit",async e=>{
   for(const control of form.querySelectorAll("button"))control.disabled=true;
   try {
     const signed=await sync.signIn(String(data.get("email")),String(data.get("password")),e.submitter.value==="register");
-    el("syncNotice").textContent=signed?"Signed in. Checking for a previous session.":"Check your email to confirm your account, then sign in.";
+    el("syncNotice").textContent="";
+    if(signed) el("syncDialog").close();
+    else el("syncNotice").textContent="Check your email to confirm your account, then sign in.";
   } catch(error) {el("syncNotice").textContent=error.message;}
   finally {form.elements.namedItem("password").value="";for(const control of form.querySelectorAll("button"))control.disabled=false;}
 });
@@ -435,7 +460,7 @@ document.addEventListener("click",async event=>{
   if(d.close) el(d.close).close();
   else if(d.department) {
     const first=[...items.values()].find(item=>item.group===d.department);
-    if(first) await navigate("product",first.group,first.id,true,{anchor:"shop"});
+    if(first) await navigate("product",first.group,first.id,false,{anchor:"shop"});
   }
   else if(d.product&&items.has(d.product)) {
     if(el("shortlistDialog").open) el("shortlistDialog").close();
@@ -489,15 +514,7 @@ document.addEventListener("click",async event=>{
   }
   else if(d.action==="sync-now") sync.schedule(0);
   else if(d.action==="logout") {await sync.signOut();el("syncNotice").textContent="Signed out.";}
-  else if(d.action==="dismiss") sync.dismiss();
-  else if(d.action==="resume") await recover(sync.offer);
-  else if(d.action==="resume-latest") await recover(sync.offer||(sync.record.cloud?.version ?
-    {source:"cloud",state:sync.record.cloud.state} : {source:"local",state}));
-  else if(d.action==="fresh") {
-    if(el("syncDialog").open)el("syncDialog").close();
-    await sync.startNew();
-    notice("New browsing session started. Your cart is still available.");
-  }
+  else if(d.action==="resume-latest") await recover(latestRecovery());
 });
 el("departments").innerHTML=Object.entries(categories).map(([id,name])=>button(name,'data-department="'+id+'"')).join("");
 const featured=["asus-zenbook-14-oled","aer-travel-pack-4-28l","1"].map(id=>items.get(id)).filter(Boolean);
@@ -507,7 +524,7 @@ el("homeArt").innerHTML=featured.map(item=>'<span class="introCutout '+item.grou
 mountShoppingChat({items,current,categories,money,facts});
 const linkProduct=new URLSearchParams(location.search).get("product");
 sync.init().then(()=>{
-  if(!sync.offer&&s().nav.route==="home"&&items.has(linkProduct)) {
+  if(!sync.account&&s().nav.route==="home"&&items.has(linkProduct)) {
     const p=items.get(linkProduct);
     navigate("product",p.group,p.id);
   }

@@ -81,6 +81,7 @@ export class StateSync extends EventTarget {
   failures = 0;
   channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("switchyard-local-state") : null;
   offer = null;
+  restoreOnSync = false;
   account = null;
   lastError = "";
   offlineSince = null;
@@ -114,16 +115,15 @@ export class StateSync extends EventTarget {
   async init() {
     try { this.db = await openDatabase(); }
     catch (error) { this.lastError = error.message; }
-    await this.switchTo(null);
-    if (!this.client) return;
+    if (!this.client) return this.switchTo(null);
+    const { data } = await this.client.auth.getSession();
+    await this.switchTo(data.session?.user || null);
     this.client.auth.onAuthStateChange((_event, session) => {
       setTimeout(() => {
         if (this.signingOut) return;
         if (this.account?.id !== session?.user.id) this.switchTo(session?.user || null).catch(error => this.fail(error));
       },0);
     });
-    const { data } = await this.client.auth.getSession();
-    if (data.session?.user && this.account?.id !== data.session.user.id) await this.switchTo(data.session.user);
   }
 
   async switchTo(user) {
@@ -136,6 +136,7 @@ export class StateSync extends EventTarget {
     this.offer = null;
     this.lastError = "";
     this.dismissedVersion = null;
+    this.restoreOnSync = Boolean(user);
     this.status = this.db ? (user ? "Checking cloud session" : "Saved on this device") : "Local storage unavailable";
     this.emit("cleared");
     const started = performance.now();
@@ -146,14 +147,14 @@ export class StateSync extends EventTarget {
         this.record = record;
       } catch(error) { this.fail(error); }
     }
-    if (this.record.updatedAt && this.hasSession(this.state)) this.offer = { source:"local", state:this.state, at:this.record.updatedAt };
     this.metrics.restoreMs = performance.now()-started;
     this.emit("loaded");
     if (user) this.schedule(0);
   }
 
   hasSession(state) {
-    return state && (state.nav?.route !== "home" || state.checkout || state.draft || state.query);
+    return state && (state.nav?.route !== "home" || state.checkout || state.draft || state.query ||
+      Object.keys(state).some(key => key.startsWith("cart.")));
   }
 
   async signIn(email,password,register = false) {
@@ -204,6 +205,7 @@ export class StateSync extends EventTarget {
     const account = this.account;
     const keys = Object.keys(patch).filter(key => validValue(key,patch[key]));
     if (!keys.length) return;
+    if (!["Search draft","Scroll position"].includes(reason)) this.restoreOnSync = false;
     this.offer = null;
     await this.edit(record => {
       if (expectedNav && !same(record.state.nav,expectedNav)) return record;
@@ -271,6 +273,7 @@ export class StateSync extends EventTarget {
         }
         if (operation) this.metrics.operations++;
         const cloudState = normalize(data.state);
+        let restored = false;
         const saved = await this.edit(record => {
           if (queued) record.queue = record.queue.filter(op => op.id !== queued.id);
           if (record.cloud?.version > data.version) return record;
@@ -281,10 +284,22 @@ export class StateSync extends EventTarget {
             record.base[field] = data.state[field] ?? null;
             if (queued?.resolve) record.state[field] = cloudState[field] ?? null;
           }
-          // The server cart is shared. Navigation remains local until the shopper resumes.
           const combined = overlay(cloudState,record.queue);
-          for (const key of Object.keys(record.state)) if (key.startsWith("cart.")) delete record.state[key];
-          for (const [key,value] of Object.entries(combined)) if (key.startsWith("cart.")) record.state[key] = value;
+          // Restore once per account entry. Subsequent polls leave active browsing in place.
+          if (this.restoreOnSync && !record.queue.length) {
+            this.restoreOnSync = false;
+            if (data.version) {
+              record.state = combined;
+              record.base = { ...data.state };
+              record.updatedAt = data.updatedAt || record.updatedAt;
+              restored = true;
+            }
+          }
+          // The server cart stays shared throughout the session.
+          if (!restored) {
+            for (const key of Object.keys(record.state)) if (key.startsWith("cart.")) delete record.state[key];
+            for (const [key,value] of Object.entries(combined)) if (key.startsWith("cart.")) record.state[key] = value;
+          }
           for (const key of Object.keys(record.base)) if (key.startsWith("cart.")) delete record.base[key];
           for (const [key,value] of Object.entries(data.state)) if (key.startsWith("cart.")) record.base[key] = value;
           if (queued?.complete && data.ack?.demoTotal != null) record.state.checkout = null;
@@ -293,8 +308,15 @@ export class StateSync extends EventTarget {
           return record;
         },{reason:"sync"});
         if (!saved) break;
-        const recoveryFields = ["nav","query","draft","checkout","compare",...Object.keys(cloudState).filter(key=>key.startsWith("filter."))];
-        if (!queued && data.version && this.hasSession(cloudState) &&
+        if (restored) {
+          const fields = Object.keys(cloudState);
+          this.metrics.recovery = { restored:fields.filter(key=>same(cloudState[key],saved.state[key])).length, expected:fields.length };
+          this.metrics.restoreMs = performance.now()-started;
+          this.emit("restore");
+        }
+        const recoveryFields = ["nav","query","draft","checkout","compare","shortlist","appearance",
+          ...new Set([...Object.keys(cloudState),...Object.keys(saved.state)].filter(key=>key.startsWith("filter.")||key.startsWith("variant.")))];
+        if (!restored && !queued && data.version && this.hasSession(cloudState) &&
             recoveryFields.some(key=>!same(saved.state[key],cloudState[key])) &&
             this.dismissedVersion !== data.version) {
           const latest = data.history?.[0];
@@ -356,16 +378,6 @@ export class StateSync extends EventTarget {
     const relevant = Object.keys(expected).filter(key => !key.startsWith("cart.") && (offer.source !== "history" || key !== "checkout"));
     this.metrics.recovery = { restored:relevant.filter(key => same(expected[key],this.state[key])).length, expected:relevant.length };
     this.emit("status");
-  }
-
-  async startNew() {
-    this.dismiss();
-    await this.edit(record => {
-      record.state = { ...initial(), ...Object.fromEntries(Object.entries(record.state).filter(([key]) => key.startsWith("cart."))) };
-      record.base = { ...record.cloud?.state };
-      record.updatedAt = null;
-      return record;
-    },{reason:"restore"});
   }
 
   async complete() {
