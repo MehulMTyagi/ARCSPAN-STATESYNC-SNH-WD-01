@@ -325,7 +325,6 @@ document.addEventListener("click", event => {
 
 const cartKey = "switchyard-cart-v1";
 let cart = [];
-let reviewingCart = false;
 try {
   const stored = JSON.parse(localStorage.getItem(cartKey) || "[]");
   if (Array.isArray(stored)) cart = stored.filter(line => line && allProducts.some(item => item.id === line.id) &&
@@ -347,7 +346,7 @@ function saveCart() {
   try { localStorage.setItem(cartKey,JSON.stringify(cart)); } catch {}
   renderCart();
 }
-function emptyCart() { cart = []; saveCart(); reviewingCart = false; }
+function emptyCart() { cart = []; saveCart(); }
 document.addEventListener("click", event => {
   if (!(event.target instanceof HTMLElement)) return;
   const control = event.target.closest("button");
@@ -375,12 +374,7 @@ document.addEventListener("click", event => {
   } else if (control.id === "reviewCart" && cart.length) {
     $("#cartDialog").close();
     const total = cart.reduce((sum,line) => sum + allProducts.find(item => item.id === line.id).price * line.quantity,0);
-    $("#checkoutProduct").textContent = "Shopping cart";
-    $("#checkoutVariant").hidden = true;
-    $("#checkoutPrice").textContent = money({price:total});
-    reviewingCart = true;
-    checkout.returnValue = "";
-    checkout.showModal();
+    showCheckout({ label:"Shopping cart", price:total, ids:cart.map(line => line.id), fromCart:true });
   }
 });
 renderCart();

@@ -71,6 +71,7 @@ const $ = (selector) => document.querySelector(selector);
 const wrapper = $(".sliderWrapper");
 const highlights = $("#productHighlights");
 const checkout = $(".payment");
+let checkoutOrder = null;
 const money = (p) => "₹" + p.price.toLocaleString("en-IN");
 const laptopModes = ["browse", "compare", "work", "gaming", "portable", "quick"];
 const narrowComparison = matchMedia("(max-width: 680px)");
@@ -262,6 +263,7 @@ function arrangeShoppingLayout() {
 }
 
 function rebuild(id) {
+  $("#orderRecommendations").hidden = true;
   const oldPositions = panelPositions();
   $("#storeHome").hidden = Boolean(view.category);
   document.body.classList.toggle("adaptiveShop", Boolean(view.category));
@@ -459,12 +461,54 @@ function adaptiveDetails(p) {
   return (view.quick ? "" : '<section><h2>Fit & construction</h2><p>' + esc(p.fit || p.design) + '</p>' +
     (p.details ? specs(Object.entries(p.details)) : "") + '</section>') + source;
 }
-function pickCard(category, p, description) {
-  return '<button type="button" class="storePick" data-department="' + category + '" data-pick="' + esc(p.id) + '">' +
+function pickCard(category, p, description, laptopMode = "") {
+  const mode = laptopMode ? ' data-laptop-mode="' + esc(laptopMode) + '"' : "";
+  return '<button type="button" class="storePick" data-department="' + category + '" data-pick="' + esc(p.id) + '"' + mode + '>' +
     '<span class="pickMedia ' + category + '"><img src="' + esc(imagePath(p.img)) + '" alt="" loading="lazy"></span>' +
     '<span class="pickText"><span class="pickCategory">' + esc(categoryNames[category]) + '</span>' +
     '<strong>' + esc(p.name) + '</strong><span>' + esc(description) + '</span></span></button>';
 }
+const orderPairings = {
+  bag: ["shoe", "portable"],
+  shoe: ["bag", "portable"],
+  portable: ["bag", "shoe"],
+  headphone: ["gaming", "monitor"],
+  gaming: ["headphone", "monitor"],
+  monitor: ["headphone", "gaming"]
+};
+
+const orderPicks = {
+  bag: { category:"bag", id:"aer-travel-pack-4-28l", reason:"A 28 L travel pack with a laptop sleeve." },
+  shoe: { category:"shoe", id:"mens-voyager-al0a85sq", reason:"Mesh walking shoes for sightseeing and everyday wear." },
+  portable: { category:"laptop", id:"asus-zenbook-14-oled", mode:"portable", reason:"From 1.20 kg, with a 75 Wh battery and two Thunderbolt ports." },
+  headphone: { category:"headphone", id:"sony-whch720n", reason:"Over-ear headphones with active noise cancellation and a 3.5 mm wired option." },
+  gaming: { category:"laptop", id:"hp-victus-15-fb3008la", mode:"gaming", reason:"A gaming laptop with dedicated RTX graphics and a 144 Hz display." },
+  monitor: { category:"monitor", id:"asus-tuf-vg27aq", reason:"A 27-inch QHD gaming monitor with up to 165 Hz refresh." }
+};
+
+function showOrderRecommendations(ids) {
+  const groups = new Set();
+  for (const category of categoryKeys) {
+    for (const product of products[category]) {
+      if (!ids.includes(product.id)) continue;
+      if (category !== "laptop") groups.add(category);
+      else if (product.use === "Gaming & creative") groups.add("gaming");
+      else if (laptopWeight(product) <= 1.5) groups.add("portable");
+    }
+  }
+
+  const recommended = new Set([...groups].flatMap(group => orderPairings[group]));
+  const cards = [...recommended].filter(group => !groups.has(group)).flatMap(group => {
+    const { category, id, mode, reason } = orderPicks[group];
+    const product = products[category].find(item => item.id === id);
+    return product ? [pickCard(category, product, reason + " · " + money(product), mode)] : [];
+  });
+
+  $("#orderPicks").innerHTML = cards.join("");
+  $("#orderRecommendations").hidden = !cards.length;
+  if (cards.length) $("#orderPicksTitle").focus({ preventScroll:true });
+}
+
 function renderHome() {
   /** @type {Array<[string,CatalogItem,string]>} */
   const picks = [
@@ -689,15 +733,20 @@ function updateBudget(budget) {
   $("#quickBudgetInput")?.focus({ preventScroll: true });
 }
 function openCheckout(product) {
-  reviewingCart = false;
   if (!product) return;
-  $("#checkoutProduct").textContent = product.name;
-  $("#checkoutPrice").textContent = money(product);
   const choice = product === visible[index] && laptopLayout() !== "quick"
     ? [productColorLabel(product, color), size && (product.sizeSystem === "EU" ? "EU " : "US ") + size].filter(Boolean)
     : [];
-  $("#checkoutVariant").textContent = choice.join(" · ");
-  $("#checkoutVariant").hidden = !choice.length;
+  showCheckout({ label:product.name, price:product.price, ids:[product.id], variant:choice.join(" · ") });
+}
+
+function showCheckout({ label, price, ids, variant = "", fromCart = false }) {
+  checkoutOrder = { ids, fromCart };
+  $("#orderRecommendations").hidden = true;
+  $("#checkoutProduct").textContent = label;
+  $("#checkoutPrice").textContent = money({ price });
+  $("#checkoutVariant").textContent = variant;
+  $("#checkoutVariant").hidden = !variant;
   checkout.returnValue = "";
   checkout.showModal();
 }
@@ -726,11 +775,14 @@ $("#laptopResults").addEventListener("submit", (event) => {
   if (Number.isInteger(budget) && budget > 0 && budget <= 1_000_000) updateBudget(budget);
 });
 checkout.addEventListener("close", () => {
-  if (checkout.returnValue === "confirm") {
-    if (reviewingCart) emptyCart();
-    shopStatus("Demo order complete. No payment collected.");
-    $("#shoppingStatus").scrollIntoView({ block: "center" });
-  }
+  const order = checkoutOrder;
+  checkoutOrder = null;
+  if (checkout.returnValue !== "confirm" || !order) return;
+  if (order.fromCart) emptyCart();
+  clearChoices();
+  shopStatus("Demo order complete. No payment collected.");
+  showOrderRecommendations(order.ids);
+  $("#shoppingStatus").scrollIntoView({ block:"start" });
 });
 $("#laptopResults").addEventListener("change", event => {
   const picker = event.target;
@@ -751,8 +803,21 @@ document.addEventListener("click", (event) => {
   if (!(control instanceof HTMLElement)) return;
   const p = visible[index];
   const { department: category, pick, slideIndex, colorIndex, size: chosen, action, compare, comparisonGoal, laptopMode, travelSort: sort, budget, checkout: productId } = control.dataset;
-  if (category) department(category, null, pick);
-  else if (control.matches(".shopHome")) { $(".searchInput").value = ""; department(null); window.scrollTo(0,0); }
+  if (category) {
+    const fromRecommendations = Boolean(control.closest("#orderPicks"));
+    const request = fromRecommendations && category === "laptop" && laptopMode
+      ? { laptopMode, laptopUse:laptopMode === "gaming" ? "Gaming & creative" : undefined } : null;
+    department(category, request, pick);
+    if (fromRecommendations) {
+      const navigation = $("#shoppingSections");
+      navigation.tabIndex = -1;
+      navigation.focus();
+    }
+  } else if (action === "dismiss-order-picks") {
+    $("#orderRecommendations").hidden = true;
+    $("#shoppingStatus").tabIndex = -1;
+    $("#shoppingStatus").focus();
+  } else if (control.matches(".shopHome")) { $(".searchInput").value = ""; department(null); window.scrollTo(0,0); }
   else if (action === "store-picks") { department(null); $("#storePicks").scrollIntoView(); }
   else if (slideIndex !== undefined) {
     moveTo(Number(slideIndex), true);

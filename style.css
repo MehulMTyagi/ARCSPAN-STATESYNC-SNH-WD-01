@@ -612,6 +612,13 @@ img:is([src*="/catalog/aer-"], [src*="/catalog/sony-whch720n."],
 .pickMedia.laptop { background: #edf2ee; }
 .pickMedia.bag { background: #eee5d7; }
 .pickMedia.shoe { background: #e4eee5; }
+#orderRecommendations { padding: 16px max(16px, 5vw) 24px; background: #f5f7f3; }
+.orderPicksHeader { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.orderPicksHeader h2 { margin: 0; }
+#orderPicks { grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 300px)); max-width: 1280px; }
+#orderPicks .storePick { grid-template-rows: 110px auto; }
+#orderPicks .pickMedia { background-color: #edf2ee; }
+#orderPicks .pickMedia img { max-height: 84px; }
 #homePicks .storePick { border-color: #d4d4d4; color: var(--landing-ink); }
 #homePicks .storePick:hover { border-color: var(--landing-green); }
 #homePicks .pickMedia { background: #f4f4f4; position: relative; isolation: isolate; }

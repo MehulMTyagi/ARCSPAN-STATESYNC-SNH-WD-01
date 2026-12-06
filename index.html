@@ -56,6 +56,13 @@
         <p id="shoppingStatus" role="status"></p>
         <div id="shoppingChoices" class="shopControls" hidden></div>
     </div>
+    <section id="orderRecommendations" aria-labelledby="orderPicksTitle" hidden>
+        <div class="orderPicksHeader">
+            <h2 id="orderPicksTitle" tabindex="-1">Pairs well with your order</h2>
+            <button type="button" class="checkoutCancel" data-action="dismiss-order-picks">Dismiss</button>
+        </div>
+        <div id="orderPicks" class="pickGrid"></div>
+    </section>
     <main id="storeHome">
         <section class="storeIntro" aria-labelledby="storeTitle">
             <div class="storeIntroText">

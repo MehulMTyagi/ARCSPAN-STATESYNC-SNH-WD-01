@@ -125,6 +125,62 @@ test("shoe selection and cart survive department, layout, reload and simulated c
   await expect(page.locator("#checkoutPrice")).toHaveText("₹9,990");
   await page.getByRole("button",{name:"Complete demo order"}).click();
   await expect(page.locator("#cartToggle")).toHaveText("Cart (0)");
+  const picks = page.locator("#orderPicks .storePick");
+  await expect(picks.first()).toHaveAttribute("data-department", "bag");
+  await expect(picks.last()).toHaveAttribute("data-laptop-mode", "portable");
+});
+
+test("confirmed checkout suggests related products and opens the relevant laptop layouts", async ({page}) => {
+  const recommendations = page.locator("#orderRecommendations");
+  const pickIds = () => recommendations.locator(".storePick").evaluateAll(cards => cards.map(card => card.dataset.pick));
+  const buy = () => page.locator("#product").getByRole("button", {name:"BUY NOW!"}).click();
+  const confirm = () => page.getByRole("button", {name:"Complete demo order"}).click();
+
+  await page.locator(".departmentNav [data-department=bag]").click();
+  await buy();
+  await page.getByRole("button", {name:"Cancel", exact:true}).click();
+  await expect(recommendations).toBeHidden();
+  await buy();
+  await confirm();
+  await expect(recommendations.getByRole("heading")).toBeFocused();
+  await expect.poll(pickIds).toEqual(["mens-voyager-al0a85sq", "asus-zenbook-14-oled"]);
+  await recommendations.getByRole("button", {name:/ASUS Zenbook/}).click();
+  await expect(page.locator("#panel-portable")).toBeVisible();
+  await expect(page.locator(".productTitle")).toContainText("ASUS Zenbook");
+  await buy();
+  await confirm();
+  await expect.poll(pickIds).toEqual(["aer-travel-pack-4-28l", "mens-voyager-al0a85sq"]);
+
+  await page.locator(".departmentNav [data-department=headphone]").click();
+  await buy();
+  await confirm();
+  await expect.poll(pickIds).toEqual(["hp-victus-15-fb3008la", "asus-tuf-vg27aq"]);
+  await recommendations.getByRole("button", {name:/HP Victus/}).click();
+  await expect(page.locator("#panel-gaming")).toBeVisible();
+  await buy();
+  await confirm();
+  await expect.poll(pickIds).toEqual(["sony-whch720n", "asus-tuf-vg27aq"]);
+  await recommendations.getByRole("button", {name:/ASUS TUF/}).click();
+  await buy();
+  await confirm();
+  await expect.poll(pickIds).toEqual(["sony-whch720n", "hp-victus-15-fb3008la"]);
+  await recommendations.getByRole("button", {name:"Dismiss"}).click();
+  await expect(recommendations).toBeHidden();
+});
+
+test("cart checkout combines complementary picks without repeating ordered categories", async ({page}) => {
+  for (const category of ["bag", "shoe"]) {
+    await page.locator(".departmentNav [data-department=" + category + "]").click();
+    if (category === "shoe") await page.locator(".sizes button").first().click();
+    await page.locator("[data-add-cart]").click();
+  }
+  await page.getByRole("button", {name:"Cart (2)", exact:true}).click();
+  await page.locator("#reviewCart").click();
+  await page.getByRole("button", {name:"Complete demo order"}).click();
+  const pick = page.locator("#orderPicks .storePick");
+  await expect(pick).toHaveCount(1);
+  await expect(pick).toHaveAttribute("data-pick", "asus-zenbook-14-oled");
+  await expect(page.locator("#cartToggle")).toHaveText("Cart (0)");
 });
 
 test("ambiguous search requests clarification and chat handles an offline provider", async ({page}) => {
