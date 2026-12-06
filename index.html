@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#111111">
   <title>Switchyard | StateSync Shopping</title>
   <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/style.css?v=__BUILD__">
 </head>
 <body>
   <svg width="0" height="0" aria-hidden="true" class="catalogImageFilters">
@@ -17,6 +17,22 @@
       <feComposite in="SourceGraphic" in2="cutout" operator="in"/>
     </filter></defs>
   </svg>
+  <main id="accessScreen" class="access-screen" aria-labelledby="accessTitle">
+    <section class="access-card">
+      <div class="access-brand">Switchyard<span>.</span></div>
+      <h1 id="accessTitle">Sign in to Switchyard</h1>
+      <p>Use the same email on any device to pick up where you left off.</p>
+      <p id="authStatus" role="status">Checking your session…</p>
+      <form id="authForm" class="auth" hidden>
+        <label>Email <input name="email" type="email" autocomplete="username" required></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <div class="actions"><button type="submit" value="login" class="primary">Sign in</button><button type="submit" value="register">Create account</button></div>
+      </form>
+      <noscript>Enable JavaScript to sign in.</noscript>
+    </section>
+  </main>
+
+  <div id="storefront" hidden inert>
   <header id="shop" class="site-header">
     <div class="navTop">
       <button class="shopHome" data-route="home" aria-label="Switchyard home">Switchyard</button>
@@ -36,7 +52,7 @@
   <aside id="connection" class="connection" role="status" hidden></aside>
   <p id="shopNotice" class="wrap notice" role="status" hidden></p>
 
-  <main aria-busy="true">
+  <main id="storeMain" aria-busy="true">
     <section id="home">
       <section class="storeIntro" aria-labelledby="storeTitle">
         <div class="storeIntroText">
@@ -78,7 +94,7 @@
       <div id="productHighlights" class="features"></div>
       <div class="product-body" id="productDetailsSection">
         <div class="product-grid">
-          <div><img id="detailImage" class="productImg" alt=""><div id="imageChoices" class="actions" aria-label="Product images"></div></div>
+          <div><img id="detailImage" class="productImg" alt=""><div id="imageChoices" class="actions color-photos" role="group" aria-label="Product photos by color"></div></div>
           <div class="productDetails">
             <h2 id="detailTitle" class="productTitle"></h2><h3 id="detailPrice" class="productPrice"></h3><p id="productDescription" class="productDesc"></p>
             <div class="variants" id="variantFields">
@@ -110,9 +126,9 @@
     <div class="section-bar"><h2 id="cartTitle">Your cart</h2><button data-close="cartDialog" aria-label="Close cart">Close</button></div>
     <div id="cartItems"></div><div class="section-bar"><strong id="cartTotal"></strong><button id="checkoutStart" data-action="begin-checkout" class="primary">Start demo checkout</button></div>
   </dialog>
-  <dialog class="panel" id="checkoutDialog" aria-labelledby="checkoutTitle">
+  <dialog class="panel" id="checkoutDialog" aria-describedby="checkoutDescription" aria-labelledby="checkoutTitle">
     <div class="section-bar"><h2 id="checkoutTitle">Demo checkout</h2><button data-close="checkoutDialog" aria-label="Close checkout">Close</button></div>
-    <p>Simulated checkout. No payment or delivery takes place.</p>
+    <p id="checkoutDescription">Simulated checkout. No payment or delivery takes place.</p>
     <div id="checkoutContent"></div>
   </dialog>
   <dialog class="panel" id="shortlistDialog" aria-labelledby="shortlistTitle">
@@ -134,12 +150,6 @@
       </dl>
     </div>
     <p id="syncNotice" role="status"></p><p id="syncError" role="status"></p>
-    <form id="authForm" class="auth">
-      <p>Sign in with the same email on any device to pick up where you left off.</p>
-      <label>Email <input name="email" type="email" autocomplete="username" required></label>
-      <label>Password <input name="password" type="password" minlength="8" autocomplete="current-password" required></label>
-      <div class="actions"><button value="login">Sign in</button><button value="register">Create account</button></div>
-    </form>
     <section id="cloudActions" hidden aria-label="Account">
       <p id="syncAccount"></p>
       <div class="actions"><button id="syncNow" data-action="sync-now" class="primary">Synchronize now</button><button id="syncRetry" data-action="sync-now" hidden>Retry synchronization</button><button data-action="logout">Sign out</button></div>
@@ -225,6 +235,7 @@
             </div>
         </form>
     </section>
-  <script type="module" src="/storefront.js"></script>
+  </div>
+  <script type="module" src="/storefront.js?v=__BUILD__"></script>
 </body>
 </html>

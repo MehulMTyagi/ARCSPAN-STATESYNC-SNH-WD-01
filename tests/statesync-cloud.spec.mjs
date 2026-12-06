@@ -5,11 +5,14 @@ const otherEmail=process.env.STATESYNC_TEST_OTHER_EMAIL, otherPassword=process.e
 test.skip(!email||!password||!otherEmail||!otherPassword,"Real Supabase test account credentials are required.");
 test.setTimeout(120000);
 async function signIn(page,emailAddress=email,pass=password) {
-  await page.locator("#syncToggle").click();
+  await expect(page.getByRole("heading",{name:"Sign in to Switchyard"})).toBeVisible();
+  await expect(page.locator("#storefront")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#storefront")).toBeHidden();
   await page.getByLabel("Email",{exact:true}).fill(emailAddress);
   await page.getByLabel("Password",{exact:true}).fill(pass);
   await page.getByRole("button",{name:"Sign in",exact:true}).click();
-  await expect(page.locator("#syncDialog")).toBeHidden({timeout:20000});
+  await expect(page.locator("#storefront")).toBeVisible({timeout:20000});
   await expect(page.locator("#syncAccount")).toHaveText(emailAddress);
   await expect(page.locator("#syncStatus")).toContainText(/Synchronized|Conflict detected/,{timeout:20000});
 
@@ -131,7 +134,6 @@ test("real Supabase restores between desktop and mobile, reconciles offline cart
     await a.locator("#syncToggle").click();
     await a.getByRole("button",{name:"Sign out",exact:true}).click();
     await expect(a.getByRole("button",{name:"Sign in",exact:true})).toBeVisible();
-    await a.locator("#syncDialog [data-close]").click();
     await signIn(a);
     await expect(a.locator("#productTitle")).toHaveText(title);
     await expect(a.locator("#color")).toHaveValue(color);
@@ -146,7 +148,6 @@ test("real Supabase restores between desktop and mobile, reconciles offline cart
     await expect(a.locator("#syncOtherDevices")).not.toHaveText("0");
     await a.getByRole("button",{name:"Sign out",exact:true}).click();
     await expect(a.getByRole("button",{name:"Sign in",exact:true})).toBeVisible();
-    await a.locator("#syncDialog [data-close]").click();
     await signIn(a,otherEmail,otherPassword);
     await expect(a.locator("#cartToggle")).toHaveText("Cart (0)");
   } finally {await desktop.close();await mobile.close();await edge?.close();}

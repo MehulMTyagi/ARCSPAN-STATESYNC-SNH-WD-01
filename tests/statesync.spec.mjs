@@ -57,7 +57,7 @@ test("refresh restores results, filters, search draft, product variant, comparis
   await expect(page.locator("#cartToggle")).toHaveText("Cart (0)");
   await expect(page.locator("#checkoutDialog")).toBeHidden();
 });
-test("persistent browser can reopen offline and continue a cached shopping session",async()=>{
+test("persistent browser can reopen offline and continue a cached shopping session",async({baseURL})=>{
   // Closing persistent Chromium profiles can take several seconds on Windows.
   test.setTimeout(90_000);
   const root=await mkdtemp(path.join(os.tmpdir(),"switchyard-browser-"));
@@ -65,7 +65,7 @@ test("persistent browser can reopen offline and continue a cached shopping sessi
   let context=await open();
   try {
     let page=context.pages()[0];
-    await page.goto("http://127.0.0.1:4189/");
+    await page.goto(baseURL);
     await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
     await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);
     await search(page,"travel pack");
@@ -76,7 +76,7 @@ test("persistent browser can reopen offline and continue a cached shopping sessi
     context=await open();
     await context.setOffline(true);
     page=context.pages()[0];
-    await page.goto("http://127.0.0.1:4189/");
+    await page.goto(baseURL);
     await expect(page.locator("#connection")).toContainText("Offline");
     await expect(page.locator("#productTitle")).toHaveText("Travel Pack 4 28L");
     await page.getByRole("button",{name:"Add to cart"}).click();
@@ -154,4 +154,26 @@ test("original storefront carousel and catalog chat work without changing the la
   await page.locator("#shopChatInput").press("Escape");
   await expect(page.locator("#shopChatToggle")).toBeFocused();
   await expect(page.locator("#laptopWorkflow, #layoutExplanation")).toHaveCount(0);
+});
+
+test("product photo, color, size and cart stay on the same variant",async({page})=>{
+  await page.goto("/");
+  await page.locator("#departments").getByRole("button",{name:"Shoes",exact:true}).click();
+  await page.locator("#taskNav").getByRole("button",{name:"Blazer",exact:true}).click();
+  await expect(page.locator("#detailImage")).toHaveAttribute("src","/img/blazer.png");
+  await page.getByRole("group",{name:"Product photos by color"}).getByRole("button",{name:"Green / White",exact:true}).click();
+  await expect(page.locator("#color option:checked")).toHaveText("Green / White");
+  await expect(page.locator("#productImage")).toHaveAttribute("src","/img/blazer2.png");
+  await expect(page.locator("#detailImage")).toHaveAttribute("src","/img/blazer2.png");
+  await page.reload();
+  await expect(page.locator("#color option:checked")).toHaveText("Green / White");
+  await expect(page.locator("#detailImage")).toHaveAttribute("src","/img/blazer2.png");
+  await page.locator("#color").selectOption({label:"White / Black"});
+  await expect(page.locator("#detailImage")).toHaveAttribute("src","/img/blazer.png");
+  await expect(page.getByRole("button",{name:"White / Black",exact:true})).toHaveAttribute("aria-pressed","true");
+  const size=await page.locator("#size option:checked").textContent();
+  await page.getByRole("button",{name:"Add to cart",exact:true}).click();
+  await page.locator("#cartToggle").click();
+  await expect(page.locator("#cartItems")).toContainText("White / Black");
+  await expect(page.locator("#cartItems")).toContainText(size.replace(/^EU /,""));
 });

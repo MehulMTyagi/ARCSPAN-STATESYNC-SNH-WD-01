@@ -1,6 +1,6 @@
 # Switchyard StateSync
 
-Switchyard is an e-commerce storefront that can resume a shopping workflow across authenticated browsers and devices. Guest sessions recover on the same browser. The catalog covers laptops, bags, shoes, headphones and monitors. Checkout is a simulation with catalog demo prices.
+Switchyard is an e-commerce storefront that can resume a shopping workflow across authenticated browsers and devices. The storefront opens after email sign-in. A returning signed-in browser can reopen cached shopping state offline. The catalog covers laptops, bags, shoes, headphones and monitors. Checkout is a simulation with catalog demo prices.
 
 ## Baseline and migration
 
@@ -40,7 +40,7 @@ npm run build
 npm run test:e2e
 ```
 
-Set `STATESYNC_SUPABASE_URL` and `STATESYNC_SUPABASE_PUBLISHABLE_KEY` during the build. They are public connection settings. Local builds can read them from the ignored `.env.statesync.local`. Never put a Supabase service-role key in the browser or build environment. For a fresh backend apply the checked-in SQL migration, then set the Supabase Auth Site URL and redirect allowlist to the deployed storefront. Use a supported SMTP sender for public self-service registration. Email confirmations remain enabled. The bundled storefront works in guest mode if the connection settings are absent.
+Set `STATESYNC_SUPABASE_URL` and `STATESYNC_SUPABASE_PUBLISHABLE_KEY` during the build. They are public connection settings. Local builds can read them from the ignored `.env.statesync.local`. Never put a Supabase service-role key in the browser or build environment. For a fresh backend apply the checked-in SQL migration, then set the Supabase Auth Site URL and redirect allowlist to the deployed storefront. Use a supported SMTP sender for public self-service registration. Email confirmations remain enabled. The deployed storefront requires Supabase settings for sign-in. The test server has a separate local-only guest bundle for offline storage regression tests, while account tests exercise the production sign-in gate.
 
 The browser tests can exercise hosted Supabase by setting two confirmed test accounts in the ignored `.env.statesync.test` using `STATESYNC_TEST_EMAIL`, `STATESYNC_TEST_PASSWORD`, `STATESYNC_TEST_OTHER_EMAIL`, and `STATESYNC_TEST_OTHER_PASSWORD`, then running `npm run build` and `npm run test:cloud`. Set `STATESYNC_VERIFY_EDGE=1` and `STATESYNC_VERIFY_FIREFOX=1` to exercise installed Edge and Playwright Firefox. The same-account test runs in independent browser contexts. The database integration suite executes the real SQL migration in PostgreSQL via PGlite.
 

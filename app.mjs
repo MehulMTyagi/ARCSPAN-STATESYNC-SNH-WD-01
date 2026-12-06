@@ -14,7 +14,9 @@ const date = value=>value?new Date(value).toLocaleString():"None yet";
 const words = text=>String(text||"").toLowerCase().match(/[a-z0-9]+/g)||[];
 const button = (text,attrs="")=>'<button type="button" '+attrs+'>'+html(text)+'</button>';
 let suppressScroll=false, scrollTimer, ready=false, checkoutNotice="", lastScrollKey="";
-let lastTabSignature="", lastCarouselGroup=null, touchStart=null;
+let lastTabSignature="", lastCarouselGroup=null, touchStart=null, signingIn=false;
+let authNotice="";
+let linkProduct=new URLSearchParams(location.search).get("product");
 
 function notice(text) { el("shopNotice").textContent=text; el("shopNotice").hidden=!text; }
 function options(select,list,selected) {
@@ -128,7 +130,7 @@ function renderCarousel(p,img) {
 }
 function renderProduct(state,p) {
   const variant=defaultVariant(p,state);
-  const img=path(p.variants?.[state.nav.image] || p.variants?.[variant.color] || p.img);
+  const img=path(p.variants?.[variant.color] || p.img);
   renderCarousel(p,img);
   el("detailImage").src=img;
   el("detailImage").alt=p.name;
@@ -159,7 +161,11 @@ function renderProduct(state,p) {
   options(el("color"),colors.map((value,i)=>[String(i),value]),String(variant.color));
   options(el("size"),sizes.map(value=>[String(value),(p.sizeSystem||"")+" "+value]),variant.size);
   if(document.activeElement!==el("quantity")) el("quantity").value=variant.quantity;
-  el("imageChoices").innerHTML=(p.variants||[]).map((_,i)=>button("Photo "+(i+1),'data-image="'+i+'" aria-pressed="'+(i===state.nav.image)+'"')).join("");
+  const photos=el("imageChoices"), focusedColor=photos.contains(document.activeElement)?document.activeElement.dataset.photoColor:null;
+  photos.hidden=(p.variants?.length||0)<2;
+  photos.innerHTML=(p.variants||[]).map((_,i)=>button(colors[i]||"Photo "+(i+1),
+    'data-photo-color="'+i+'" aria-pressed="'+(i===variant.color)+'"')).join("");
+  if(focusedColor!==null) photos.querySelector('[data-photo-color="'+focusedColor+'"]')?.focus({preventScroll:true});
   el("compareCurrent").textContent=state.compare.includes(p.id)?"Remove comparison":"Add to comparison";
   el("shortlistCurrent").textContent=state.shortlist.includes(p.id)?"Remove from shortlist":"Save to shortlist";
 }
@@ -255,7 +261,6 @@ function manager() {
   setText("syncError",sync.lastError);
   setText("syncRecoveryCount","("+((recovery?1:0)+history.length)+")");
   setText("syncRecoverySummary",recovery?describeOffer(recovery):"No saved shopping session yet.");
-  el("authForm").hidden=Boolean(sync.account);
   el("cloudActions").hidden=!sync.account;
   el("syncNow").disabled=!navigator.onLine||sync.inFlight;
   el("syncRetry").hidden=label!=="Synchronization failed";
@@ -278,7 +283,28 @@ function manager() {
   el("inspector").hidden=!allowed;
   el("inspectorData").textContent=allowed?JSON.stringify(info,null,2):"";
 }
+function access() {
+  const storefront=el("storefront"), form=el("authForm"), account=sync.account;
+  const launch=ready && Boolean(account) && (!sync.restoreOnSync || !navigator.onLine || sync.record.updatedAt || sync.lastError);
+  const allowBrowse=Boolean(launch || (STATE_SYNC_GUEST_TEST && ready && !account));
+  const wasOpen=!storefront.hidden, wasFormOpen=!form.hidden;
+  storefront.hidden=!allowBrowse;
+  storefront.inert=!allowBrowse;
+  el("accessScreen").hidden=allowBrowse;
+  form.hidden=!ready||Boolean(account);
+  if(!allowBrowse) {
+    const message=!ready?"Checking your session…":account?"Restoring your shopping session…":
+      authNotice||(!navigator.onLine?"Connect to the internet to sign in.":!sync.client?"Sign-in is unavailable on this deployment.":"");
+    setText("authStatus",message);
+    for(const control of form.querySelectorAll("button")) control.disabled=signingIn||sync.signingOut||!navigator.onLine||!sync.client;
+    if(wasOpen || !wasFormOpen&&!form.hidden) form.elements.namedItem("email").focus({preventScroll:true});
+  } else if(!wasOpen && !STATE_SYNC_GUEST_TEST) {
+    if(ready) scrollToAnchor(s().nav.anchor,s().nav.offset);
+    focus(el("productTitle")||el("syncToggle"));
+  }
+}
 function draw(reason) {
+  access();
   const state=s(), nav=state.nav;
   if(reason==="silent") {if(el("syncDialog").open)manager();return;}
   if(reason!=="status"&&reason!=="sync") {
@@ -336,8 +362,14 @@ addEventListener("scroll",()=>{clearTimeout(scrollTimer);scrollTimer=setTimeout(
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")recordScroll();});
 sync.addEventListener("change",event=>{
   const reason=event.detail, nav=s().nav;
-  if(reason==="cleared") for(const id of ["cartDialog","checkoutDialog","shortlistDialog"]) if(el(id).open) el(id).close();
-  if(reason==="loaded") { ready=true; document.querySelector("main").setAttribute("aria-busy","false"); }
+  if(reason==="cleared") {
+    ready=false;
+    for(const id of ["cartDialog","checkoutDialog","shortlistDialog","syncDialog"]) if(el(id).open) el(id).close();
+    if(!el("shopChat").hidden) el("shopChatClose").click();
+    el("shopChatLog").replaceChildren();
+    el("shopChatInput").value="";
+  }
+  if(reason==="loaded") { ready=true; el("storeMain").setAttribute("aria-busy","false"); }
   if(reason==="completed"||reason==="sync"&&sync.record.receipt?.demoTotal!=null&&!s().checkout) checkoutNotice="Demo order complete. No payment was collected.";
   draw(reason);
   if(reason==="restore"||reason==="loaded") scrollToAnchor(nav.anchor,nav.offset);
@@ -351,9 +383,14 @@ sync.addEventListener("change",event=>{
       history.replaceState(null,"",url);
     }
   }
+  if(linkProduct && ready && !el("storefront").inert && (reason==="loaded"||reason==="status"||reason==="restore")) {
+    const linked=items.get(linkProduct);
+    linkProduct=null;
+    if(linked&&nav.route==="home"&&!sync.record.updatedAt) navigate("product",linked.group,linked.id);
+  }
 });
-function variantSelection() {
-  const p=current(), color=Number(el("color").value)||0, entered=el("size").value;
+function variantSelection(color=Number(el("color").value)||0) {
+  const p=current(), entered=el("size").value;
   const sizes=p.sizesByColor?.[p.colors?.[color]]||p.sizes||[];
   const size=sizes.length?String(sizes.find(n=>String(n)===entered)??sizes[0]):"";
   return {color,size,quantity:Math.min(99,Math.max(1,Math.round(Number(el("quantity").value)||1)))};
@@ -427,11 +464,12 @@ el("filterForm").addEventListener("submit",async event=>{
 });
 el("filters").addEventListener("toggle",e=>{if(!el("catalog").hidden&&e.target.open!==s()["filter.open"])sync.change({"filter.open":e.target.open},"Filter panel changed");});
 el("specAccordion").addEventListener("toggle",e=>{if(!el("product").hidden&&e.target.open!==s().nav.open)sync.change({nav:{...s().nav,open:e.target.open}},"Specifications updated");});
-el("variantFields").addEventListener("change",e=>{
-  const p=current(), variant=variantSelection();
-  sync.change({["variant."+p.id]:variant,nav:{...s().nav,image:e.target.id==="color"?variant.color:s().nav.image}},
-    "Product variant updated",{immediate:true});
-});
+function saveVariant(color) {
+  const product=current();
+  if(!product) return;
+  return sync.change({["variant."+product.id]:variantSelection(color)},"Product variant updated",{immediate:true});
+}
+el("variantFields").addEventListener("change",()=>saveVariant());
 el("compareForm").addEventListener("submit",e=>{e.preventDefault();toggle("compare",el("comparePicker").value,4);});
 el("cartItems").addEventListener("change",e=>{
   const line=e.target.dataset.line;
@@ -443,19 +481,29 @@ el("checkoutContent").addEventListener("change",e=>{
 el("largeText").addEventListener("change",e=>sync.change({appearance:e.target.checked},"Display preference updated"));
 el("authForm").addEventListener("submit",async e=>{
   e.preventDefault();
-  const form=e.target, data=new FormData(form);
-  for(const control of form.querySelectorAll("button"))control.disabled=true;
+  if(signingIn||sync.signingOut||!navigator.onLine||!sync.client) return;
+  const form=e.target, data=new FormData(form), register=e.submitter?.value==="register";
+  const password=String(data.get("password"));
+  if(register && password.length<8) {
+    authNotice="Choose a password with at least 8 characters.";
+    access();
+    form.elements.namedItem("password").focus();
+    return;
+  }
+  signingIn=true;
+  authNotice=register?"Creating your account…":"Signing in…";
+  access();
   try {
-    const signed=await sync.signIn(String(data.get("email")),String(data.get("password")),e.submitter.value==="register");
-    el("syncNotice").textContent="";
-    if(signed) el("syncDialog").close();
-    else el("syncNotice").textContent="Check your email to confirm your account, then sign in.";
-  } catch(error) {el("syncNotice").textContent=error.message;}
-  finally {form.elements.namedItem("password").value="";for(const control of form.querySelectorAll("button"))control.disabled=false;}
+    const signed=await sync.signIn(String(data.get("email")).trim(),password,register);
+    authNotice=signed?"":"Check your email to confirm your account, then sign in.";
+    if(signed) form.reset();
+  } catch(error) {authNotice=error.message;}
+  finally {signingIn=false;form.elements.namedItem("password").value="";access();}
 });
 document.addEventListener("click",async event=>{
   const target=event.target.closest?.("button");
   if(!target||target.disabled) return;
+  if(!target.closest("#storefront")||el("storefront").inert) return;
   const d=target.dataset, state=s(), p=current();
   if(d.close) el(d.close).close();
   else if(d.department) {
@@ -471,7 +519,7 @@ document.addEventListener("click",async event=>{
   else if(d.save) await toggle("shortlist",d.save,12);
   else if(d.page) {await sync.change({"filter.page":Number(d.page)},"Result page changed");scrollToAnchor("catalog");}
   else if(d.tab) await sync.change({nav:{...state.nav,tab:d.tab,open:d.tab==="specifications"||state.nav.open}},"Product tab changed");
-  else if(d.image) await sync.change({nav:{...state.nav,image:Number(d.image)}},"Product photo changed");
+  else if(d.photoColor!==undefined) await saveVariant(Number(d.photoColor));
   else if(d.remove) {target.blur();await sync.change({["cart."+d.remove]:null},"Product removed from cart",{immediate:true});}
   else if(d.history) await recover(historyRows().find(row=>row.id===d.history),false);
   else if(d.conflict) {
@@ -513,7 +561,12 @@ document.addEventListener("click",async event=>{
     catch(error){notice(error.message);target.disabled=false;}
   }
   else if(d.action==="sync-now") sync.schedule(0);
-  else if(d.action==="logout") {await sync.signOut();el("syncNotice").textContent="Signed out.";}
+  else if(d.action==="logout") {
+    authNotice="Signing out…";
+    try {await sync.signOut();authNotice="Signed out.";}
+    catch(error){authNotice=error.message;}
+    finally {access();}
+  }
   else if(d.action==="resume-latest") await recover(latestRecovery());
 });
 el("departments").innerHTML=Object.entries(categories).map(([id,name])=>button(name,'data-department="'+id+'"')).join("");
@@ -522,11 +575,9 @@ const pickDescriptions=["A portable 14-inch laptop for work and study.","28 L of
 el("homePicks").innerHTML=featured.map((item,index)=>pick(item,pickDescriptions[index])).join("");
 el("homeArt").innerHTML=featured.map(item=>'<span class="introCutout '+item.group+'"><img alt="" src="'+html(path(item.img))+'"></span>').join("");
 mountShoppingChat({items,current,categories,money,facts});
-const linkProduct=new URLSearchParams(location.search).get("product");
-sync.init().then(()=>{
-  if(!sync.account&&s().nav.route==="home"&&items.has(linkProduct)) {
-    const p=items.get(linkProduct);
-    navigate("product",p.group,p.id);
-  }
-}).catch(error=>sync.fail(error));
+sync.init().catch(error=>{
+  ready=true;
+  authNotice=error.message;
+  sync.fail(error);
+});
 if("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{});
