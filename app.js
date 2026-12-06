@@ -228,8 +228,6 @@ function renderNavigation() {
   nav.innerHTML = visible.map((product, item) =>
     button(product.name, 'class="menuItem" data-slide-index="' + item + '" aria-pressed="false"')).join("");
   const sections = $("#shoppingSections");
-  if (!layoutPlan.length) $(".slider").before(sections);
-  else $("#laptopWorkflow").before(sections);
   sections.hidden = !view.category || (!visible.length && !layoutPlan.length);
   sections.innerHTML = sections.hidden ? "" : (
     (layoutPlan.length ? layoutPlan.map(panel => ["panel-" + panel.id, componentMeta(panel.id).title]) : view.standard ? [["product", "Product details"]] : links[view.category].filter(([id]) => !view.quick || !["packing", "performance"].includes(id)))
@@ -254,6 +252,15 @@ function configureSlides() {
   wrapper.getBoundingClientRect();
   wrapper.style.transitionDuration = "";
 }
+function arrangeShoppingLayout() {
+  const lead = componentMeta(layoutPlan[0]?.id);
+  $("#shoppingLayout").dataset.placement = lead?.placement === "side" && visible.length &&
+    !view.readable && laptopLayout() !== "quick" ? "side" : "stack";
+  const details = $("#adaptiveDetails");
+  const next = lead?.detailsFirst ? $("#variants") : null;
+  if (details.nextElementSibling !== next) details.parentElement.insertBefore(details, next);
+}
+
 function rebuild(id) {
   const oldPositions = panelPositions();
   $("#storeHome").hidden = Boolean(view.category);
@@ -275,6 +282,7 @@ function rebuild(id) {
   document.body.dataset.density = view.readable ? "readable" : view.quick || narrowComparison.matches ? "compact" : "normal";
   $(".slider").hidden = !visible.length || laptopLayout() === "quick";
   $("#product").hidden = !visible.length || laptopLayout() === "quick";
+  arrangeShoppingLayout();
   renderNavigation();
   configureSlides();
   renderLayoutOptions();

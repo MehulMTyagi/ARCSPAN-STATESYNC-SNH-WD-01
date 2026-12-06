@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * @typedef {{id:string, title:string, department:string, signals:string[], actions:string[], priority:number}} Component
+ * @typedef {{id:string, title:string, department:string, signals:string[], actions:string[], priority:number, placement?:"side", detailsFirst?:boolean}} Component
  * @typedef {{id:string, score:number, expanded:boolean, actions:string[]}} Panel
  * @typedef {{objective:string, signals:string[], urgent:boolean, budget:number|null, constraints:Record<string, unknown>, readable:boolean}} ShoppingIntent
  * @typedef {{department:string, compact:boolean, feedback:Record<string,number>, history:Record<string,number>, hints:string[], hasProducts:boolean, preferredPanel?:string}} LayoutContext
@@ -9,9 +9,9 @@
 const WebMorph = (() => {
   /** @type {Component[]} */
   const registry = [
-    { id:"work", title:"Programming picks", department:"laptop", signals:["work"], actions:["development"], priority:54 },
-    { id:"gaming", title:"Graphics & display", department:"laptop", signals:["gaming"], actions:["graphics"], priority:55 },
-    { id:"portable", title:"Travel shortlist", department:"laptop", signals:["portable"], actions:["ports","weight","battery"], priority:57 },
+    { id:"work", title:"Programming picks", department:"laptop", signals:["work"], actions:["development"], priority:54, detailsFirst:true },
+    { id:"gaming", title:"Graphics & display", department:"laptop", signals:["gaming"], actions:["graphics"], priority:55, detailsFirst:true },
+    { id:"portable", title:"Travel shortlist", department:"laptop", signals:["portable"], actions:["ports","weight","battery"], priority:57, placement:"side" },
     { id:"compare", title:"Compare specs", department:"laptop", signals:["compare"], actions:["product"], priority:75 },
     { id:"bagCompare", title:"Compare bags", department:"bag", signals:["bagCompare"], actions:["product"], priority:90 },
     { id:"headphoneCompare", title:"Compare headphones", department:"headphone", signals:["headphoneCompare"], actions:["product"], priority:90 },
@@ -20,9 +20,9 @@ const WebMorph = (() => {
     { id:"quick", title:"Quick checkout", department:"laptop", signals:["quick"], actions:["budget","checkout"], priority:80 },
     { id:"budget", title:"Budget matches", department:"laptop", signals:["budget"], actions:["budget","product"], priority:45 },
     { id:"shortlist", title:"Recently viewed laptops", department:"laptop", signals:["shortlist"], actions:["compare"], priority:70 },
-    { id:"bagTravel", title:"Pack for a trip", department:"bag", signals:["bagTravel"], actions:["choose","dimensions","review"], priority:78 },
-    { id:"bagCommute", title:"Check your daily carry", department:"bag", signals:["bagCommute"], actions:["sleeve","organization","review"], priority:78 },
-    { id:"shoeTrail", title:"Choose trail shoes", department:"shoe", signals:["shoeTrail"], actions:["terrain","fit","review"], priority:78 },
+    { id:"bagTravel", title:"Pack for a trip", department:"bag", signals:["bagTravel"], actions:["choose","dimensions","review"], priority:78, placement:"side" },
+    { id:"bagCommute", title:"Check your daily carry", department:"bag", signals:["bagCommute"], actions:["sleeve","organization","review"], priority:78, placement:"side" },
+    { id:"shoeTrail", title:"Choose trail shoes", department:"shoe", signals:["shoeTrail"], actions:["terrain","fit","review"], priority:78, placement:"side" },
     { id:"shoeEveryday", title:"Find your everyday fit", department:"shoe", signals:["shoeEveryday"], actions:["fit","style","review"], priority:78 },
     { id:"packing", title:"Packing list", department:"bag", signals:["packing","portable"], actions:["packing"], priority:50 },
     { id:"fit", title:"Fit & sizes", department:"shoe", signals:["fit"], actions:["variants"], priority:50 }

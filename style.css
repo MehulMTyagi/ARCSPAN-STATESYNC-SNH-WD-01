@@ -658,6 +658,40 @@ img:is([src*="/catalog/aer-"], [src*="/catalog/sony-whch720n."],
   background: #181c19;
   border-block: 1px solid #303a33;
 }
+/* Keep fitting or shortlist controls alongside the existing product showcase. */
+@media (min-width: 1100px) {
+  #shoppingLayout[data-placement="side"] {
+    display: grid;
+    grid-template-columns: minmax(310px, 1fr) minmax(0, 2fr);
+    align-items: start;
+    background: whitesmoke;
+  }
+
+  #shoppingLayout[data-placement="side"] #shoppingSections { grid-column: 1 / -1; }
+  #shoppingLayout[data-placement="side"] #laptopWorkflow { border-right: 1px solid #303a33; }
+  #shoppingLayout[data-placement="side"] #productShowcase { container-type: inline-size; }
+  #shoppingLayout[data-placement="side"] .addedSlide { height: clamp(340px, 56cqw, 560px); }
+  #shoppingLayout[data-placement="side"] .sliderImg { width: 65%; height: 65%; }
+  #shoppingLayout[data-placement="side"] .sliderBg {
+    width: min(54cqw, 500px);
+    height: min(54cqw, 500px);
+  }
+
+  #shoppingLayout[data-placement="side"] :is(.sliderTitle, .sliderPrice) {
+    top: 4%;
+    margin-block: 0;
+    font-size: clamp(21px, 4cqw, 42px);
+  }
+
+  #shoppingLayout[data-placement="side"] .sliderTitle { right: 5%; max-width: 54%; text-align: right; }
+  #shoppingLayout[data-placement="side"] .sliderPrice { left: 5%; }
+  #shoppingLayout[data-placement="side"] .buyButton {
+    top: auto;
+    right: 5%;
+    bottom: 14%;
+    font-size: clamp(16px, 2.4cqw, 28px);
+  }
+}
 .workflowInner { width: min(1280px, calc(100% - 36px)); margin: 0 auto; padding: 16px 0 22px; }
 .workflowBar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 10px; }
 .workflowBar p { margin: 0; color: #d8e8dc; font-weight: 700; }

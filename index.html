@@ -70,33 +70,37 @@
             <div class="pickGrid" id="homePicks"></div>
         </section>
     </main>
-    <div id="shoppingSections" role="navigation" aria-label="Product details" hidden></div>
-    <section id="laptopWorkflow" aria-label="Shopping options" hidden>
-        <div class="workflowInner">
-            <div class="workflowBar">
-                <p id="laptopReason" role="status"></p>
-                <div id="laptopModes" class="workflowActions"></div>
+    <div id="shoppingLayout">
+        <div id="shoppingSections" role="navigation" aria-label="Product details" hidden></div>
+        <section id="laptopWorkflow" aria-label="Shopping options" hidden>
+            <div class="workflowInner">
+                <div class="workflowBar">
+                    <p id="laptopReason" role="status"></p>
+                    <div id="laptopModes" class="workflowActions"></div>
+                </div>
+                <div id="laptopResults"></div>
             </div>
-            <div id="laptopResults"></div>
-        </div>
-    </section>
-    <div class="slider" aria-label="Product carousel" tabindex="0" hidden>
-        <div class="sliderWrapper"></div>
-    </div>
+        </section>
+        <div id="productShowcase">
+            <div class="slider" aria-label="Product carousel" tabindex="0" hidden>
+                <div class="sliderWrapper"></div>
+            </div>
 
-    <div class="features" id="productHighlights" hidden></div>
+            <div class="features" id="productHighlights" hidden></div>
 
-    <div class="product" id="product" hidden>
-        <img alt="" class="productImg">
-        <div class="productDetails">
-            <h1 class="productTitle"></h1>
-            <h2 class="productPrice"></h2>
-            <p class="productDesc"></p>
-            <div class="colors" id="variants"></div>
-            <div class="sizes"></div>
-            <button class="productButton" type="button">BUY NOW!</button>
-            <button class="basketButton" type="button" data-add-cart>Add to cart</button>
-            <div id="adaptiveDetails" hidden></div>
+            <div class="product" id="product" hidden>
+                <img alt="" class="productImg">
+                <div class="productDetails">
+                    <h1 class="productTitle"></h1>
+                    <h2 class="productPrice"></h2>
+                    <p class="productDesc"></p>
+                    <div class="colors" id="variants"></div>
+                    <div class="sizes"></div>
+                    <button class="productButton" type="button">BUY NOW!</button>
+                    <button class="basketButton" type="button" data-add-cart>Add to cart</button>
+                    <div id="adaptiveDetails" hidden></div>
+                </div>
+            </div>
         </div>
     </div>
     <dialog class="payment" aria-labelledby="checkoutTitle">

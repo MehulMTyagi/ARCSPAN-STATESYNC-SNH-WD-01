@@ -29,6 +29,30 @@ for (const [prompt, panel, destination] of [
   await expect(page.locator("#tech-compare")).toHaveCount(0);
 });
 
+test("travel places the workspace beside the showcase while gaming leads with specs", async ({page}) => {
+  const region = page.locator("#shoppingLayout");
+  const workflow = page.locator("#laptopWorkflow");
+  const carousel = page.locator(".slider");
+  await search(page, "Find a laptop for travelling");
+  await expect(region).toHaveAttribute("data-placement", "side");
+  const side = await workflow.boundingBox();
+  const showcase = await carousel.boundingBox();
+  expect(showcase.x).toBeGreaterThan(side.x + side.width - 2);
+  expect(Math.abs(showcase.y - side.y)).toBeLessThan(2);
+  await expect(page.locator(".slider + #productHighlights + #product")).toBeVisible();
+
+  await search(page, "I need a gaming laptop");
+  await expect(region).toHaveAttribute("data-placement", "stack");
+  expect((await carousel.boundingBox()).y).toBeGreaterThan((await workflow.boundingBox()).y);
+  await expect(page.locator("#adaptiveDetails + #variants")).toHaveCount(1);
+
+  await search(page, "Find a laptop for travelling");
+  await page.setViewportSize({width:390,height:844});
+  expect((await carousel.boundingBox()).y).toBeGreaterThan((await workflow.boundingBox()).y);
+  await expect(page.locator(".basketButton + #adaptiveDetails")).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
 test("budget and urgent purchase take distinct paths and require an explicit budget change", async ({page}) => {
   await search(page,"laptops under ₹70,000");
   expect(await panels(page)).toEqual(["budget"]);
