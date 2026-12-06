@@ -218,13 +218,25 @@ test("changed highlights animate below the carousel and respect reduced motion",
   expect(await strip.evaluate(el => el.getAnimations().length)).toBe(0);
 });
 
-test("laptop highlights stay between the carousel and buy section when intent changes", async ({page}) => {
+test("key details stay directly between the carousel and purchase section in every department", async ({page}) => {
+  const purchase = page.locator(".slider + #productHighlights + #product");
   await page.locator(".departmentNav [data-department=laptop]").click();
-  await expect(page.locator(".slider + #productHighlights")).toBeVisible();
+  await expect(purchase).toBeVisible();
   await search(page, "Travel friendly laptop");
   await expect(page.locator(".slider + #productHighlights .featureTitle").first()).toHaveText("Weight");
   await search(page, "Gaming laptop");
   await expect(page.locator(".slider + #productHighlights .featureTitle").first()).toHaveText("Processor");
+  for (const [department, query, panel] of [
+    ["shoe", "Trail shoes", "#panel-shoeTrail"],
+    ["bag", "Travel bag for a weekend trip", "#panel-bagTravel"]
+  ]) {
+    await page.locator('.departmentNav [data-department="' + department + '"]').click();
+    await expect(purchase).toBeVisible();
+    await search(page, query);
+    await expect(page.locator(panel)).toBeVisible();
+    await expect(purchase).toBeVisible();
+    await expect(purchase.getByRole("button", {name:"BUY NOW!"})).toBeVisible();
+  }
 });
 
 test("choose and keep exactly the named or manually selected comparison laptops", async ({page}) => {
