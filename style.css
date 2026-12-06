@@ -701,6 +701,10 @@ footer {
 .compareCards, .compareDetails > summary { display: none; }
 .compareDetails > summary { color: #d8e8dc; cursor: pointer; margin: 12px 0; }
 .compareCards ul { display: grid; gap: 8px; }
+.comparisonPicker { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; min-width: 0; margin: 0 0 16px; padding: 12px; border: 1px solid var(--workflow-line); }
+.comparisonPicker legend { padding: 0 6px; font-weight: 700; }
+.comparisonPicker label { display: grid; gap: 5px; min-width: 0; font: inherit; }
+.comparisonPicker select { width: 100%; min-height: 42px; padding: 6px; font: inherit; color: #f5f5f5; background: #202621; border: 1px solid #657469; }
 .readableShop { font-size: 1.1875rem; line-height: 1.5; }
 .readableShop :is(.workflowButton, .adaptiveShop .productButton, .shopControls button, .departmentNav button, .productNames .menuItem, .shopSection) { font-size: 1em; min-height: 44px; }
 .readableShop.adaptiveShop #product[data-kind] { grid-template-columns: minmax(0,1fr); }

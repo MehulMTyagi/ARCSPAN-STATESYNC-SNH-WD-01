@@ -30,7 +30,7 @@ const WebMorph = (() => {
     const candidates = registry.filter(component => {
       if (component.department !== context.department) return false;
       if (component.id === "budget" && (!intent.budget || intent.signals.includes("quick"))) return false;
-      if (!context.hasProducts && !["quick","budget"].includes(component.id)) return false;
+      if (!context.hasProducts && !["quick","budget","compare"].includes(component.id)) return false;
       return component.signals.some(signal => intent.signals.includes(signal));
     });
     const panels = candidates.map(component => {

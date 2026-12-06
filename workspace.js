@@ -26,7 +26,7 @@ function applySnapshot(saved) {
 function planForView() {
   if (!view.category || view.standard) return [];
   const locked = lockedLayout();
-  if (locked) return locked.panels.filter(panel => visible.length || ["budget","quick"].includes(panel.id))
+  if (locked) return locked.panels.filter(panel => visible.length || ["budget","quick","compare"].includes(panel.id))
     .map((panel, i) => ({ ...panel, expanded:panel.expanded && (i === 0 || !(view.readable || narrowComparison.matches)) }));
   const signals = new Set(view.signals || []);
   if (view.laptopMode !== "browse") signals.add(view.laptopMode);
@@ -103,7 +103,7 @@ const panelRenderers = {
       button(label, 'class="workflowButton" data-travel-sort="' + sort + '" aria-pressed="' + (sort === travelSort()) + '"')).join("") + '</div>',
   quick: () => quickCheckout(),
   budget: () => budgetPanel(),
-  compare: product => laptopComparison(product),
+  compare: () => laptopComparison(),
   fit: product => '<h2>' + esc(product.name) + ' fit</h2><p>' + esc(product.fit || product.design) +
     '</p><a class="workflowButton" href="#variants">Choose color and size</a>',
   packing: product => '<h2>What fits in ' + esc(product.name) + '</h2><p>' + product.packing.map(esc).join(' · ') +

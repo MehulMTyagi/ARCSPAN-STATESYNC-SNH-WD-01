@@ -18,6 +18,8 @@ function detect(text) {
   const color = normalized.match(/\b(black|white|navy|blue|grey|gray|green|olive|sand|brown|cream|beige|taupe|silver|pink|red|orange|coral|yellow|teal|lime|charcoal|seafoam|sage)\b/);
   const brand = normalized.match(/\b(altra|nike|jordan)\b/);
   const comparison = /\b(compare|comparison|side[- ]by[- ]side)\b/.test(normalized);
+  const comparisonIds = comparison ? namedLaptops(normalized) : [];
+  if (comparisonIds.length && !choices.length) choices = ["laptop"];
   const light = /\b(lightweight|ultralight|lighter|lightest|easy to carry|low weight)\b/.test(normalized);
   const portability = light || /\b(portable|travel(?:ling|ing)?|commut(?:e|ing)|flights?|back and forth|on the go)\b/.test(normalized);
   const batteryFirst = /\b(largest|bigger|biggest) battery\b|\bbattery (?:capacity )?first\b/.test(normalized);
@@ -31,6 +33,7 @@ function detect(text) {
     : /\b(normal text|default text|smaller text|text smaller)\b/.test(normalized) ? false : undefined;
   return {
     choices, product, quick, readable, detailFields,
+    comparisonIds,
     signals: [coding && "work", gaming && "gaming", portability && "portable", comparison && "compare", quick && "quick", budget && "budget", (bag && (capacity || /pack|carry|fits?|sleeve/.test(normalized))) && "packing", (size || color || /\bfit\b/.test(normalized)) && "fit"].filter(Boolean),
     laptopMode: comparison ? "compare" : portability ? "portable" : quick ? "quick" : coding ? "work" : gaming ? "gaming" : "",
     portability,
@@ -62,7 +65,7 @@ const dataKey = "sneakers-webmorph-layout";
 let preferences = {};
 try { preferences = JSON.parse(localStorage.getItem(dataKey)) || {}; } catch {}
 if (!preferences || Array.isArray(preferences) || typeof preferences !== "object") preferences = {};
-/** @type {{ category:string|null, filters:Record<string,string|number>, quick:boolean, standard:boolean, laptopMode:string, readable:boolean, rank?:string, signals?:string[], hints?:string[], detailFields?:string[], portability?:boolean }} */
+/** @type {{ category:string|null, filters:Record<string,string|number>, quick:boolean, standard:boolean, laptopMode:string, readable:boolean, rank?:string, signals?:string[], hints?:string[], detailFields?:string[], comparisonIds?:string[], portability?:boolean }} */
 let view = { category: null, filters: {}, quick: false, standard: false, laptopMode: "browse", readable: Boolean(preferences.readable) };
 let previous = null;
 let visible = originalProducts;
@@ -70,6 +73,16 @@ let index = 0;
 let color;
 let size;
 let touchStart;
+
+function namedLaptops(query) {
+  const matches = products.laptop.map(product => {
+    const model = product.name.match(/\b(?:[a-z]\d{2}[a-z]?|x1 carbon|loq(?: 15irx9)?|legion 5)\b/i)?.[0];
+    const fullName = query.indexOf(product.name.toLowerCase());
+    const position = fullName < 0 && model ? query.search(new RegExp("\\b" + model + "\\b", "i")) : fullName;
+    return { id:product.id, position };
+  });
+  return matches.filter(item => item.position >= 0).sort((a,b) => a.position - b.position).slice(0,3).map(item => item.id);
+}
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -129,6 +142,8 @@ function department(category, request = null, productId = null, followUp = false
     category === "bag" && (applied.capacity || applied.sleeve || applied.use) && "packing"].filter(id => id && id !== "browse"))]);
   view = {
     category, filters: applied, signals, hints: request?.hints || [],
+    comparisonIds: category === "laptop" && request?.comparisonIds?.length ? request.comparisonIds
+      : followUp && category === "laptop" && !request?.laptopMode ? view.comparisonIds : undefined,
     detailFields: request?.detailFields?.length ? request.detailFields : followUp ? view.detailFields : [],
     quick: category === "laptop" ? signals.includes("quick") : Boolean(request?.quick || (followUp && view.quick)),
     readable: request?.readable ?? view.readable,
@@ -233,13 +248,19 @@ function rebuild(id) {
   index = Math.max(0, visible.findIndex((p) => p.id === id));
   if (visible[index]) selectedProducts[view.category] = visible[index].id;
   layoutPlan = planForView();
+  if (layoutPlan.some(panel => panel.id === "compare") && !view.comparisonIds) {
+    const current = visible[index];
+    view.comparisonIds = (current ? [current, ...visible.filter(product => product !== current)] : [])
+      .slice(0,3).map(product => product.id);
+  }
   document.body.dataset.density = view.readable ? "readable" : view.quick || narrowComparison.matches ? "compact" : "normal";
   $(".slider").hidden = !visible.length || laptopLayout() === "quick";
   $("#product").hidden = !visible.length || laptopLayout() === "quick";
-  if (layoutPlan.length || view.detailFields?.length || view.filters.use === "Study & everyday") $("#laptopWorkflow").before(highlights);
+  if (view.category === "laptop") $("#nav").after(highlights);
+  else if (layoutPlan.length || view.detailFields?.length) $("#laptopWorkflow").before(highlights);
   else $(".slider").after(highlights);
   renderNavigation();
-  if (layoutPlan.length) $("#laptopWorkflow").before(highlights);
+  if (view.category !== "laptop" && layoutPlan.length) $("#laptopWorkflow").before(highlights);
   configureSlides();
   renderLayoutOptions();
   renderCurrent(true);
@@ -257,18 +278,28 @@ function rebuild(id) {
 function specs(entries) {
   return '<dl class="shopSpecs">' + entries.map(([name,value]) => '<div><dt>' + esc(name) + '</dt><dd>' + esc(value) + '</dd></div>').join("") + '</dl>';
 }
-function laptopComparison(p) {
-  const alternatives = visible.filter((candidate) => candidate !== p).slice(0,2);
-  const comparisons = [p, ...alternatives];
+function laptopComparison() {
+  const selected = view.comparisonIds || [];
+  const matches = new Set(visible.map(product => product.id));
+  const catalog = [...visible, ...products.laptop.filter(product => !matches.has(product.id))];
+  const controls = '<fieldset class="comparisonPicker"><legend>Choose laptops to compare</legend>' +
+    Array.from({ length:3 }, (_, slot) => {
+      const choices = catalog.filter(product => product.id === selected[slot] || !selected.includes(product.id));
+      return '<label>Laptop ' + (slot + 1) + '<select data-comparison-slot="' + slot + '"><option value="">Choose a laptop</option>' +
+        choices.map(product => '<option value="' + esc(product.id) + '"' + (selected[slot] === product.id ? ' selected' : '') + '>' +
+          esc(product.name + (matches.has(product.id) ? "" : " (outside current filters)")) + '</option>').join("") + '</select></label>';
+    }).join("") + '</fieldset>';
+  const comparisons = selected.map(id => products.laptop.find(product => product.id === id)).filter(Boolean);
+  if (comparisons.length < 2) return controls + '<p role="status">Choose at least two laptops to see their specs side by side.</p>';
   /** @type {Array<[string, (item:CatalogItem) => string]>} */
   const rows = [["Demo price", money], ["Processor", (item) => item.cpu], ["Memory", (item) => item.ram + " GB"], ["SSD", (item) => item.ssd + " GB"],
     ["Graphics", (item) => item.gpu], ["Battery capacity", (item) => item.battery], ["Weight", (item) => item.weight]];
   const mobile = '<section class="compareCards" aria-label="Comparison at a glance"><h2>Compare at a glance</h2><ul>' +
     comparisons.map((item) => '<li><h3>' + esc(item.name) + '</h3>' +
       specs([["Demo price", money(item)], ["Memory", item.ram + " GB"], ["Weight", item.weight]]) + '</li>').join("") + '</ul></section>';
-  return mobile + '<details class="compareDetails" open><summary>Full comparison specs</summary><div id="tech-compare" class="compareScroll" tabindex="0" aria-label="Compare laptops"><table><caption>Compare laptops</caption><thead><tr><th scope="col">Specification</th>' +
+  return controls + mobile + '<details class="compareDetails" open><summary>Full comparison specs</summary><div id="tech-compare" class="compareScroll" tabindex="0" aria-label="Compare laptops"><table><caption>Compare laptops</caption><thead><tr><th scope="col">Specification</th>' +
     comparisons.map((item) => '<th scope="col">' + esc(item.name) + '<small>' +
-      (item === p ? "Selected" : "Matching option") + '</small></th>').join("") +
+      (matches.has(item.id) ? "Matches current filters" : "Outside current filters") + '</small></th>').join("") +
     '</tr></thead><tbody>' + rows.map(([label, value]) =>
       '<tr><th scope="row">' + label + '</th>' + comparisons.map((item) => '<td>' + esc(value(item)) + '</td>').join("") + '</tr>').join("") +
     '<tr><th scope="row">Product page</th>' + comparisons.map((item) => '<td>' +
@@ -610,6 +641,19 @@ checkout.addEventListener("close", () => {
     $("#shoppingStatus").scrollIntoView({ block: "center" });
   }
 });
+$("#laptopResults").addEventListener("change", event => {
+  const picker = event.target;
+  if (!(picker instanceof HTMLSelectElement) || picker.dataset.comparisonSlot === undefined) return;
+  const slot = Number(picker.dataset.comparisonSlot);
+  const selected = Array.from({ length:3 }, (_, index) => view.comparisonIds?.[index] || "");
+  const id = picker.value;
+  if (id && (!products.laptop.some(product => product.id === id) || selected.some((value, index) => index !== slot && value === id))) return;
+  savePreviousView();
+  selected[slot] = id;
+  view = { ...view, comparisonIds:selected };
+  renderWorkspace(visible[index]);
+  $('[data-comparison-slot="' + slot + '"]')?.focus({ preventScroll:true });
+});
 document.addEventListener("click", (event) => {
   if (!(event.target instanceof HTMLElement)) return;
   const control = event.target.closest("button, .menuItem");
@@ -634,7 +678,9 @@ document.addEventListener("click", (event) => {
     $(".sizes [aria-pressed='true']")?.focus({ preventScroll: true });
   } else if (compare) {
     const panel = control.closest("[data-component]")?.getAttribute("data-component");
-    moveTo(visible.findIndex((item) => item.id === compare));
+    const position = visible.findIndex((item) => item.id === compare);
+    if (panel === "compare" && position === -1) department("laptop", null, compare);
+    else moveTo(position);
     if (laptopLayout() === "quick" && $("#product").hidden) {
       department("laptop", { laptopMode: panel === "portable" ? "portable" : panel === "gaming" ? "gaming" : "work" }, compare, true);
     }

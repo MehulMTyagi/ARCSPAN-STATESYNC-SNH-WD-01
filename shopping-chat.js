@@ -210,7 +210,7 @@ function handleAIReply(result, message = "") {
     const selected = products[category].find((product) => product.id === result.productId);
     const laptopMode = category === "laptop" && parsed.laptopMode && (!result.mode || result.mode === "browse") ? parsed.laptopMode : laptopModes.includes(result.mode) ? result.mode : null;
     department(category, {
-      signals, hints, detailFields:fields, budget: f.budget, ram: f.ram, ssd: f.ssd, capacity: f.capacity, sleeve: f.sleeve,
+      signals, hints, detailFields:fields, comparisonIds:parsed.comparisonIds, budget: f.budget, ram: f.ram, ssd: f.ssd, capacity: f.capacity, sleeve: f.sleeve,
       size: f.size, sizeSystem: f.sizeSystem, color: f.color, brand: f.brand, laptopMode, rank: result.rank,
       laptopUse: f.use || parsed.laptopUse, bagUse: f.use || parsed.bagUse, shoeUse: f.use || parsed.shoeUse, quick: result.quick === true,
       readable: typeof result.readable === "boolean" ? result.readable : undefined

@@ -218,3 +218,34 @@ test("changed highlights animate above the carousel and respect reduced motion",
   await search(page,"Laptop for office");
   expect(await strip.evaluate(el => el.getAnimations().length)).toBe(0);
 });
+
+test("laptop highlights stay directly below the header when intent changes", async ({page}) => {
+  await page.locator(".departmentNav [data-department=laptop]").click();
+  await expect(page.locator("#nav + #productHighlights")).toBeVisible();
+  await search(page, "Travel friendly laptop");
+  await expect(page.locator("#nav + #productHighlights .featureTitle").first()).toHaveText("Weight");
+  await search(page, "Gaming laptop");
+  await expect(page.locator("#nav + #productHighlights .featureTitle").first()).toHaveText("Processor");
+});
+
+test("choose and keep exactly the named or manually selected comparison laptops", async ({page}) => {
+  await search(page, "Compare X1 Carbon and E16");
+  const picker = page.locator("[data-comparison-slot]");
+  const columns = page.locator("#tech-compare thead th:not(:first-child)");
+  await expect(columns).toHaveCount(2);
+  await expect(columns.first()).toContainText("X1 Carbon");
+  await expect(columns.nth(1)).toContainText("E16");
+  await picker.nth(1).selectOption("legion-5-16irx9");
+  await expect(columns.nth(1)).toContainText("Legion 5");
+  await page.locator("#taskNav [data-slide-index]").first().click();
+  await expect(columns.first()).toContainText("X1 Carbon");
+  await expect(columns.nth(1)).toContainText("Legion 5");
+  await picker.nth(0).selectOption("");
+  await expect(page.locator("#tech-compare")).toHaveCount(0);
+  await expect(page.getByText("Choose at least two laptops", {exact:false})).toBeVisible();
+
+  await search(page, "Compare coding laptops under 70000");
+  await picker.nth(1).selectOption("legion-5-16irx9");
+  await expect(columns.nth(1)).toContainText("Outside current filters");
+  await expect(columns.nth(1)).toContainText("Legion 5");
+});
