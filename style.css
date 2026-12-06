@@ -433,6 +433,15 @@ footer {
 }
 .productNames .menuItem:is(:hover, [aria-pressed="true"]) { color: white; }
 .slider { position: relative; background-color: #252525; }
+.catalogImageFilters { position: absolute; pointer-events: none; }
+
+/* Mask the bright matte in dark product photos, including enclosed openings,
+   while retaining the original image's alpha. */
+img:is([src*="/catalog/aer-"], [src*="/catalog/sony-whch720n."],
+       [src*="/catalog/sony-wh1000xm5."], [src*="/catalog/sony-ult-wear."]) {
+  filter: url("#catalogWhiteMatte");
+}
+
 .sliderWrapper { width: 100%; }
 .sliderItem { flex: 0 0 100%; min-width: 0; }
 .addedSlide { height: clamp(450px, 61vw, 782px); }

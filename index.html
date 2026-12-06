@@ -14,6 +14,18 @@
 </head>
 
 <body>
+    <svg width="0" height="0" aria-hidden="true" class="catalogImageFilters">
+        <defs>
+            <filter id="catalogWhiteMatte" color-interpolation-filters="sRGB">
+                <feColorMatrix in="SourceGraphic" type="matrix" result="matte"
+                    values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -.2126 -.7152 -.0722 0 1" />
+                <feComponentTransfer in="matte" result="cutout">
+                    <feFuncA type="linear" slope="12" intercept="-.95" />
+                </feComponentTransfer>
+                <feComposite in="SourceGraphic" in2="cutout" operator="in" />
+            </filter>
+        </defs>
+    </svg>
     <nav id="nav">
         <div class="navTop">
             <div class="navItem">
