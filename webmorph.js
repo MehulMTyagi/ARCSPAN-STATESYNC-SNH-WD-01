@@ -13,6 +13,8 @@ const WebMorph = (() => {
     { id:"gaming", title:"Graphics & display", department:"laptop", signals:["gaming"], actions:["graphics"], priority:55 },
     { id:"portable", title:"Travel shortlist", department:"laptop", signals:["portable"], actions:["ports","weight","battery"], priority:57 },
     { id:"compare", title:"Compare specs", department:"laptop", signals:["compare"], actions:["product"], priority:75 },
+    { id:"bagCompare", title:"Compare bags", department:"bag", signals:["bagCompare"], actions:["product"], priority:90 },
+    { id:"shoeCompare", title:"Compare shoes", department:"shoe", signals:["shoeCompare"], actions:["product"], priority:90 },
     { id:"quick", title:"Quick checkout", department:"laptop", signals:["quick"], actions:["budget","checkout"], priority:80 },
     { id:"budget", title:"Budget matches", department:"laptop", signals:["budget"], actions:["budget","product"], priority:45 },
     { id:"shortlist", title:"Recently viewed laptops", department:"laptop", signals:["shortlist"], actions:["compare"], priority:70 },

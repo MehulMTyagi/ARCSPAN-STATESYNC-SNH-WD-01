@@ -95,8 +95,25 @@ function budgetPanel() {
     esc(money({ price:Number(view.filters.budget || lowest.price) })) + '. Lowest demo price is ' + esc(money(lowest)) +
     '.</p>' + budgetForm() + detailsButton(lowest, "View lowest-priced match") + '</section>';
 }
-const inspectedLaptops = [];
+const comparisonPanels = { laptop:"compare", bag:"bagCompare", shoe:"shoeCompare" };
+const viewedProducts = { laptop:[], bag:[], shoe:[] };
+const dismissedComparisons = new Set();
 const dismissedPaths = new Set();
+
+function updateComparisonNotice() {
+  const notice = $("#comparisonNotice");
+  const category = view.category;
+  const history = viewedProducts[category];
+  const matches = visible.filter(product => history?.includes(product.id));
+  notice.hidden = matches.length < 3 || view.standard || Boolean(lockedLayout()) || laptopLayout() === "quick" ||
+    dismissedComparisons.has(category) || layoutPlan.some(panel => panel.id === comparisonPanels[category]);
+  if (notice.hidden) return;
+  const label = categoryNames[category].toLowerCase();
+  const message = "Compare the " + label + " you viewed?";
+  const text = $("#comparisonNoticeText");
+  if (text.textContent !== message) text.textContent = message;
+  $("#comparisonNotice [data-compare-shortlist]").textContent = "Compare " + label;
+}
 
 function inferShoppingPath(id) {
   if (view.standard || lockedLayout() || layoutPlan.length || dismissedPaths.has(id)) return;
@@ -104,11 +121,15 @@ function inferShoppingPath(id) {
   view = { ...view, signals:[id], inferred:id };
   rebuild(previous.product);
 }
-function noteLaptopInspection() {
-  if (view.category !== "laptop" || !visible[index]) return;
+function noteProductInspection(previous) {
+  const history = viewedProducts[view.category];
+  if (!history || !visible[index]) return;
+  if (!history.length && previous) history.push(previous.id);
   const id = visible[index].id;
-  if (!inspectedLaptops.includes(id)) inspectedLaptops.push(id);
-  if (inspectedLaptops.length >= 3) inferShoppingPath("shortlist");
+  const oldPosition = history.indexOf(id);
+  if (oldPosition >= 0) history.splice(oldPosition,1);
+  history.push(id);
+  updateComparisonNotice();
 }
 function taskPath(id, product) {
   const bagOrder = button("Review demo order",'class="workflowButton" data-checkout="' + esc(product.id) + '"');
@@ -149,7 +170,7 @@ function taskPath(id, product) {
 
 const panelRenderers = {
   shortlist: () => '<h2>Compare the laptops you viewed</h2><ol>' +
-    inspectedLaptops.slice(-3).map(id => '<li>' + esc(products.laptop.find(item => item.id === id)?.name) + '</li>').join("") +
+    viewedProducts.laptop.slice(-3).map(id => '<li>' + esc(products.laptop.find(item => item.id === id)?.name) + '</li>').join("") +
     '</ol>' + button("Compare viewed laptops",'class="workflowButton" data-compare-shortlist'),
   bagTravel: product => taskPath("bagTravel", product),
   bagCommute: product => taskPath("bagCommute", product),
@@ -162,7 +183,9 @@ const panelRenderers = {
       button(label, 'class="workflowButton" data-travel-sort="' + sort + '" aria-pressed="' + (sort === travelSort()) + '"')).join("") + '</div>',
   quick: () => quickCheckout(),
   budget: () => budgetPanel(),
-  compare: () => laptopComparison(),
+  compare: () => productComparison(),
+  bagCompare: () => productComparison(),
+  shoeCompare: () => productComparison(),
   fit: product => '<h2>' + esc(product.name) + ' fit</h2><p>' + esc(product.fit || product.design) +
     '</p><a class="workflowButton" href="#variants">Choose color and size</a>',
   packing: product => '<h2>What fits in ' + esc(product.name) + '</h2><p>' + product.packing.map(esc).join(' · ') +
@@ -216,9 +239,21 @@ document.addEventListener("click", event => {
     restoreShoppingLayout();
     return;
   }
-  if (action?.hasAttribute("data-compare-shortlist") && view.category === "laptop") {
-    department("laptop",{laptopMode:"compare", comparisonIds:inspectedLaptops.slice(-3)},null,true);
-    $("#panel-compare select")?.focus();
+  if (action?.hasAttribute("data-dismiss-compare")) {
+    dismissedComparisons.add(view.category);
+    updateComparisonNotice();
+    $("#shopChatToggle").focus();
+    return;
+  }
+  if (action?.hasAttribute("data-compare-shortlist")) {
+    const category = view.category;
+    const ids = viewedProducts[category]?.filter(id => visible.some(product => product.id === id)).slice(-3) || [];
+    if (ids.length < 2) return;
+    const panel = comparisonPanels[category];
+    department(category, { signals:[panel], laptopMode:category === "laptop" ? "compare" : null, comparisonIds:ids }, null, true);
+    const target = $("#panel-" + panel + " select");
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:"nearest"});
     return;
   }
   if (action instanceof HTMLElement && action.dataset.path && layoutPlan.some(panel => panel.id === action.dataset.path)) {

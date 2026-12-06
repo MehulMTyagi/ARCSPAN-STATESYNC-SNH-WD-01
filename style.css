@@ -745,7 +745,7 @@ footer {
   font-weight: 700;
   font-display: swap;
 }
-#shopChatToggle,#shopChat {
+#shopChatToggle,#shopChat,#comparisonNotice {
   --chat-mint: #a2ffdf;
   --chat-accent: #1cffa2;
   --chat-green: #0b4d38;
@@ -758,6 +758,24 @@ footer {
   z-index: 9;
   font-family: Akatab, Lato, system-ui, sans-serif;
 }
+#comparisonNotice {
+  bottom: calc(clamp(12px, 2vw, 24px) + 76px);
+  width: min(270px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 12px 36px 12px 14px;
+  color: var(--chat-light);
+  background: var(--chat-bg);
+  border: 1px solid var(--chat-green);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px #0004;
+}
+#comparisonNotice:has(~ #shopChat:not([hidden])) { display: none; }
+#comparisonNotice p { margin: 0 0 7px; font-weight: 700; }
+.compareNoticeAction, .compareNoticeDismiss { font: inherit; cursor: pointer; color: var(--chat-mint); }
+.compareNoticeAction { padding: 4px 9px; border: 1px solid var(--chat-green); border-radius: 5px; background: var(--chat-green); }
+.compareNoticeAction:hover { background: #105c44; }
+.compareNoticeDismiss { position: absolute; top: 5px; right: 5px; width: 32px; height: 32px; border: 0; background: transparent; }
+#comparisonNotice :focus-visible { outline-color: var(--chat-accent); }
 #shopChatToggle {
   display: grid;
   place-items: center;
@@ -888,7 +906,7 @@ footer {
     .storePick:hover .pickMedia img { scale: 1.025; }
   }
 
-  #shopChat:not([hidden]), .payment[open] {
+  #shopChat:not([hidden]), #comparisonNotice:not([hidden]), .payment[open] {
     animation: surface-enter 260ms cubic-bezier(.22,.72,.26,1);
   }
   .payment[open]::backdrop { animation: surface-dim 200ms ease-out; }

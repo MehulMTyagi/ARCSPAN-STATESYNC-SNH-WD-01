@@ -263,9 +263,14 @@ test("choose and keep exactly the named or manually selected comparison laptops"
 
 test("a shortlist is inferred from browsing and follow-up intent changes the same comparison", async ({page}) => {
   await page.locator(".departmentNav [data-department=laptop]").click();
-  for (const index of [1,3,6]) await page.locator('[data-slide-index="' + index + '"]').click();
-  await expect(page.locator("#laptopReason")).toContainText("you viewed three laptop models");
-  await page.getByRole("button",{name:"Compare viewed laptops"}).click();
+  const notice = page.locator("#comparisonNotice");
+  for (const index of [1,0,1]) await page.locator('[data-slide-index="' + index + '"]').click();
+  await expect(notice).toBeHidden();
+  await page.locator('[data-slide-index="3"]').click();
+  await expect(notice).toContainText("Compare the laptops you viewed?");
+  expect(await notice.evaluate(el => el.getBoundingClientRect().bottom < document.querySelector("#shopChatToggle").getBoundingClientRect().top)).toBe(true);
+  await notice.getByRole("button",{name:"Compare laptops"}).click();
+  await expect(notice).toBeHidden();
   const selected = () => page.locator("[data-comparison-slot]").evaluateAll(nodes => nodes.map(node => node.value));
   const models = await selected();
   expect(models.every(Boolean)).toBe(true);
@@ -276,6 +281,32 @@ test("a shortlist is inferred from browsing and follow-up intent changes the sam
   await search(page,"Compare these for gaming");
   expect(await selected()).toEqual(models);
   await expect(page.locator("#tech-compare tbody th").first()).toHaveText("Graphics");
+});
+
+test("swiping bags and using the shoe carousel each suggest an independent comparison", async ({page}) => {
+  const notice = page.locator("#comparisonNotice");
+  await page.locator(".departmentNav [data-department=bag]").click();
+  const swipe = () => page.locator(".slider").evaluate(el => {
+    const touch = clientX => new Touch({identifier:1,target:el,clientX,clientY:100});
+    el.dispatchEvent(new TouchEvent("touchstart",{touches:[touch(260)]}));
+    el.dispatchEvent(new TouchEvent("touchend",{changedTouches:[touch(130)]}));
+  });
+  await swipe();
+  await expect(notice).toBeHidden();
+  await swipe();
+  await expect(notice).toContainText("Compare the bags you viewed?");
+  await notice.getByRole("button",{name:"Dismiss comparison suggestion"}).click();
+  await swipe();
+  await expect(notice).toBeHidden();
+
+  await page.locator(".departmentNav [data-department=shoe]").click();
+  await page.locator(".slider").press("ArrowRight");
+  await expect(notice).toBeHidden();
+  await page.locator(".slider").press("ArrowRight");
+  await notice.getByRole("button",{name:"Compare shoes"}).click();
+  await expect(page.locator("#tech-compare caption")).toHaveText("Compare shoes");
+  await expect(page.locator("#tech-compare thead th")).toHaveCount(4);
+  await expect(page.locator("#tech-compare tbody th")).toContainText(["Upper"]);
 });
 test("bags and shoes offer distinct steps with working progression", async ({page}) => {
   await search(page,"Travel bag for a weekend trip");
