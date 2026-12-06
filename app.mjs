@@ -307,7 +307,7 @@ function recordScroll() {
   const key=[nav.route,nav.product,anchor.id,Math.round(offset/32)].join("|");
   if(key===lastScrollKey) return;
   lastScrollKey=key;
-  sync.change({nav:{...nav,anchor:anchor.id,offset}},"Scroll position");
+  sync.change({nav:{...nav,anchor:anchor.id,offset}},"Scroll position",{expectedNav:nav});
 }
 addEventListener("scroll",()=>{clearTimeout(scrollTimer);scrollTimer=setTimeout(recordScroll,320);},{passive:true});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")recordScroll();});

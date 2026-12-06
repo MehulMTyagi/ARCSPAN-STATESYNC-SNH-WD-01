@@ -57,6 +57,8 @@ test("refresh restores results, filters, search draft, product variant, comparis
   await expect(page.locator("#checkoutDialog")).toBeHidden();
 });
 test("persistent browser can reopen offline and continue a cached shopping session",async()=>{
+  // Closing persistent Chromium profiles can take several seconds on Windows.
+  test.setTimeout(90_000);
   const root=await mkdtemp(path.join(os.tmpdir(),"switchyard-browser-"));
   const open=()=>chromium.launchPersistentContext(root,{executablePath:process.env.CHROME_PATH||"C:/Program Files/Google/Chrome/Application/chrome.exe",headless:true});
   let context=await open();

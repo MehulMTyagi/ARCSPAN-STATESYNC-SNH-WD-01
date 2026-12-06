@@ -199,13 +199,14 @@ export class StateSync extends EventTarget {
     }
   }
 
-  async change(patch,reason,{ immediate = false, resolve = null } = {}) {
+  async change(patch,reason,{ immediate = false, resolve = null, expectedNav = null } = {}) {
     const started = performance.now();
     const account = this.account;
     const keys = Object.keys(patch).filter(key => validValue(key,patch[key]));
     if (!keys.length) return;
     this.offer = null;
     await this.edit(record => {
+      if (expectedNav && !same(record.state.nav,expectedNav)) return record;
       const keysToWrite = keys.filter(key => resolve || !same(record.state[key],patch[key]));
       if (!keysToWrite.length) return record;
       const fields = keysToWrite.map(key => {
