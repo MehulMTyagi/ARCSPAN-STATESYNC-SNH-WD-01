@@ -1,0 +1,452 @@
+import { StateSync, defaultVariant, checkoutLines } from "./statesync-browser.mjs";
+import { items, cartLines, initial, sku, parseSku, anchors, validValue } from "./statesync-state.mjs";
+
+const sync = new StateSync(STATE_SYNC_CONFIG);
+const el = id => document.getElementById(id);
+const s = () => sync.state;
+const current = () => items.get(s().nav.product);
+const categories = {laptop:"Laptops",bag:"Bags",shoe:"Shoes",headphone:"Headphones",monitor:"Monitors"};
+const money = value=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(value);
+const html = value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c]));
+const path = file => file?.startsWith("./") ? "/"+file.slice(2) : "/img/"+file;
+const date = value=>value?new Date(value).toLocaleString():"None yet";
+const words = text=>String(text||"").toLowerCase().match(/[a-z0-9]+/g)||[];
+const button = (text,attrs="")=>'<button type="button" '+attrs+'>'+html(text)+'</button>';
+let suppressScroll=false, scrollTimer, ready=false, checkoutNotice="", lastScrollKey="";
+let lastTabSignature="", lastProductId=null, touchStart=null;
+
+function notice(text) { el("shopNotice").textContent=text; el("shopNotice").hidden=!text; }
+function options(select,list,selected) {
+  const keys=Array.isArray(selected)?selected:[selected];
+  select.innerHTML=list.map(([key,value])=>'<option value="'+html(key)+'"'+(keys.includes(key)?" selected":"")+">"+html(value)+"</option>").join("");
+}
+function focus(target) {
+  if (!target) return;
+  target.tabIndex=-1;
+  target.focus({preventScroll:true});
+}
+function facts(p) {
+  return Object.entries({Brand:p.brand,"Best for":p.use||p.design,Processor:p.cpu,Graphics:p.gpu,Memory:p.ram&&p.ram+" GB",
+    Storage:p.ssd&&p.ssd+" GB",Display:p.screen,"Battery capacity":p.battery,Weight:p.weight,Ports:p.ports,
+    Capacity:p.capacity&&p.capacity+" L","Laptop fit":p.sleeve,Pockets:p.pockets,Dimensions:p.dimensions,
+    Material:p.material,Fit:p.fit,Wireless:p.wireless,...p.details}).filter(([,value])=>value);
+}
+function specList(list) {
+  return '<dl class="spec-list">'+list.map(([key,value])=>"<div><dt>"+html(key)+"</dt><dd>"+html(value)+"</dd></div>").join("")+"</dl>";
+}
+function resultList(state) {
+  const search=words(state.query);
+  const list=[...items.values()].filter(p=>{
+    const corpus=words([p.name,p.brand,p.use,p.design,p.take,p.cpu,p.gpu,categories[p.group]].join(" "));
+    return search.every(word=>corpus.some(token=>token.includes(word)||word.length>3&&word.endsWith("s")&&token.includes(word.slice(0,-1)))) &&
+      (!state.nav.department||p.group===state.nav.department) &&
+      (!state["filter.groups"].length||state["filter.groups"].includes(p.group)) &&
+      (!state["filter.brands"].length||state["filter.brands"].includes(p.brand)) &&
+      (state["filter.min"]==null||p.price>=state["filter.min"]) && (state["filter.max"]==null||p.price<=state["filter.max"]) &&
+      (state["filter.ram"]==null||(p.ram||0)>=state["filter.ram"]) && (state["filter.capacity"]==null||(p.capacity||0)>=state["filter.capacity"]) &&
+      (!state["filter.use"]||p.use===state["filter.use"]);
+  });
+  const sorts={"price-up":(a,b)=>a.price-b.price,"price-down":(a,b)=>b.price-a.price,name:(a,b)=>a.name.localeCompare(b.name)};
+  return sorts[state["filter.sort"]]?list.sort(sorts[state["filter.sort"]]):list;
+}
+function card(p) {
+  return '<article class="card">'+
+    '<button class="card-media" data-product="'+html(p.id)+'" aria-label="View '+html(p.name)+'"><img src="'+html(path(p.img))+'" alt="" loading="lazy"></button>'+
+    '<div class="card-copy"><small>'+html(categories[p.group])+'</small><h3>'+html(p.name)+'</h3><p>'+html(money(p.price))+
+    '</p><div class="actions">'+button("Compare",'data-compare="'+html(p.id)+'" aria-pressed="'+s().compare.includes(p.id)+'"')+
+    button(s().shortlist.includes(p.id)?"Saved":"Shortlist",'data-save="'+html(p.id)+'" aria-pressed="'+s().shortlist.includes(p.id)+'"')+'</div></div></article>';
+}
+function renderFilters(state) {
+  const form=el("filterForm");
+  if(form.contains(document.activeElement)) return;
+  for(const key of ["min","max","ram","capacity","sort"]) form.elements.namedItem(key).value=state["filter."+key]??"";
+  const values=field=>[...new Set([...items.values()].map(p=>p[field]).filter(Boolean))].sort().map(v=>[v,v]);
+  options(form.elements.namedItem("brands"),values("brand"),state["filter.brands"]);
+  options(form.elements.namedItem("groups"),Object.entries(categories),state["filter.groups"]);
+  options(form.elements.namedItem("use"),[["","Any"],...values("use")],state["filter.use"]);
+  el("filters").open=state["filter.open"];
+}
+function renderCatalog(state) {
+  const list=resultList(state), count=Math.max(1,Math.ceil(list.length/8)), page=Math.min(count,state["filter.page"]);
+  el("catalogTitle").textContent=state.query ? 'Results for "'+state.query+'"' : categories[state.nav.department]||"All products";
+  el("resultsCount").textContent=list.length ? list.length+" products · Page "+page+" of "+count : "No products match. Try a different search or filter.";
+  el("results").innerHTML=list.slice((page-1)*8,page*8).map(card).join("");
+  el("pages").innerHTML=count===1?"":Array.from({length:count},(_,i)=>button(i+1,'data-page="'+(i+1)+'" '+(page===i+1?'aria-current="page" disabled':""))).join("");
+  renderFilters(state);
+}
+function renderProduct(state,p) {
+  const variant=defaultVariant(p,state);
+  const names=el("taskNav"), left=names.scrollLeft;
+  names.innerHTML=[...items.values()].filter(item=>item.group===p.group).map(item=>button(item.name,
+    'data-product="'+html(item.id)+'" aria-pressed="'+(item.id===p.id)+'"')).join("");
+  names.scrollLeft=left;
+  const chosen=names.querySelector('[aria-pressed="true"]');
+  if(chosen&&chosen.getBoundingClientRect().right>names.getBoundingClientRect().right) names.scrollLeft+=chosen.getBoundingClientRect().left-names.getBoundingClientRect().left;
+  const img=path(p.variants?.[state.nav.image] || p.variants?.[variant.color] || p.img);
+  if(lastProductId && lastProductId !== p.id && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    el("productImage").animate([{transform:"translateX(28px)",opacity:.4},{transform:"translateX(0)",opacity:1}],
+      {duration:240,easing:"cubic-bezier(.22,.72,.26,1)"});
+  }
+  lastProductId=p.id;
+  for(const id of ["productImage","detailImage"]) { el(id).src=img; el(id).alt=p.name; }
+  el("heroPrice").textContent=money(p.price);
+  el("productTitle").textContent=p.name;
+  el("detailTitle").textContent=p.name;
+  el("productDescription").textContent=p.take||[p.brand,p.design].filter(Boolean).join(" · ");
+  const rows=facts(p), featured=rows.filter(([key])=>key!=="Brand").slice(0,4);
+  el("productHighlights").innerHTML=featured.map(([key,value])=>"<div><strong>"+html(key)+"</strong><p>"+html(value)+"</p></div>").join("");
+  el("overview").innerHTML=specList(featured);
+  el("facts").innerHTML=specList(rows);
+  el("specAccordion").open=state.nav.open;
+  el("overview").hidden=state.nav.tab!=="overview";
+  el("specificationPanel").hidden=state.nav.tab!=="specifications";
+  document.querySelectorAll("[data-tab]").forEach(node=>node.setAttribute("aria-pressed",String(node.dataset.tab===state.nav.tab)));
+  el("source").innerHTML=p.source&&/^https:\/\//.test(p.source)?'<a target="_blank" rel="noopener noreferrer" href="'+html(p.source)+'">'+html(p.sourceLabel||"Manufacturer specifications")+"</a>":"";
+  const colors=p.colorLabels||p.colors||[], sizes=p.sizesByColor?.[p.colors?.[variant.color]]||p.sizes||[];
+  el("colorLabel").hidden=!colors.length; el("sizeLabel").hidden=!sizes.length;
+  options(el("color"),colors.map((value,i)=>[String(i),value]),String(variant.color));
+  options(el("size"),sizes.map(value=>[String(value),(p.sizeSystem||"")+" "+value]),variant.size);
+  if(document.activeElement!==el("quantity")) el("quantity").value=variant.quantity;
+  el("imageChoices").innerHTML=(p.variants||[]).map((_,i)=>button("Photo "+(i+1),'data-image="'+i+'" aria-pressed="'+(i===state.nav.image)+'"')).join("");
+  el("compareCurrent").textContent=state.compare.includes(p.id)?"Remove comparison":"Add to comparison";
+  el("shortlistCurrent").textContent=state.shortlist.includes(p.id)?"Remove from shortlist":"Save to shortlist";
+}
+function renderCompare(state) {
+  const list=state.compare.map(id=>items.get(id)).filter(Boolean);
+  options(el("comparePicker"),[["","Choose a product"],...[...items.values()].filter(p=>!state.compare.includes(p.id)).map(p=>[p.id,p.name])],"");
+  const values=list.map(p=>new Map([["Demo price",money(p.price)],...facts(p)]));
+  const keys=new Set(values.flatMap(map=>[...map.keys()]));
+  el("comparisonTable").innerHTML=list.length?'<div class="table-scroll" tabindex="0"><table><thead><tr><th scope="col">Specification</th>'+
+    list.map(p=>'<th scope="col">'+button(p.name,'data-product="'+html(p.id)+'"')+" "+button("Remove",'data-compare="'+html(p.id)+'" aria-label="Remove '+html(p.name)+'"')+"</th>").join("")+
+    "</tr></thead><tbody>"+[...keys].map(key=>'<tr><th scope="row">'+html(key)+"</th>"+
+    values.map(map=>"<td>"+html(map.get(key)||"—")+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>":"<p>Add products to compare their specs side by side.</p>";
+}
+function renderCart() {
+  const list=cartLines(s());
+  el("cartToggle").textContent="Cart ("+list.reduce((sum,item)=>sum+item.quantity,0)+")";
+  if(!el("cartItems").contains(document.activeElement)) el("cartItems").innerHTML=list.map(({key,quantity,product,color,size})=>
+    '<div class="cart-row"><strong>'+html(product.name)+'</strong><p>'+html([product.colorLabels?.[color]||product.colors?.[color],size].filter(Boolean).join(" · "))+
+    '</p><div class="section-bar"><label>Quantity<input type="number" min="1" max="99" value="'+quantity+'" data-line="'+html(key)+'"></label><span>'+html(money(product.price*quantity))+'</span>'+
+    button("Remove",'data-remove="'+html(key)+'" aria-label="Remove '+html(product.name)+'"')+'</div></div>').join("")||"<p>Your cart is empty.</p>";
+  el("cartTotal").textContent="Demo total "+money(list.reduce((sum,line)=>sum+line.product.price*line.quantity,0));
+  el("checkoutStart").disabled=!list.length&&!s().checkout;
+  el("checkoutStart").textContent=s().checkout?"Resume demo checkout":"Start demo checkout";
+}
+function renderCheckout() {
+  const checkout=s().checkout, content=el("checkoutContent");
+  if(!checkout) {
+    if(checkoutNotice) content.textContent=checkoutNotice;
+    else if(el("checkoutDialog").open) el("checkoutDialog").close();
+    return;
+  }
+  if(content.contains(document.activeElement)&&document.activeElement===el("delivery")) return;
+  const lines=Object.entries(checkout.lines);
+  const total=lines.reduce((sum,[key,n])=>sum+(parseSku(key)?.product.price||0)*n,0);
+  const base="<p>Demo total "+html(money(total))+"</p>";
+  content.innerHTML=checkout.stage==="delivery"?base+
+    '<label>Delivery option<select id="delivery"><option value="standard">Standard delivery preview</option><option value="pickup">Pickup preview</option></select></label><p>'+
+      button("Review demo order",'data-action="review"')+"</p>":
+    base+"<ul>"+lines.map(([key,n])=>"<li>"+html(parseSku(key)?.product.name)+" × "+n+"</li>").join("")+
+    '</ul><p>'+html(checkout.delivery==="pickup"?"Pickup preview":"Standard delivery preview")+'</p><div class="actions">'+
+    button("Edit delivery",'data-action="edit-checkout"')+button("Complete demo order",'data-action="complete" class="primary"'+
+      (!navigator.onLine||sync.record.queue.some(op=>op.complete===checkout.id)?" disabled":""))+"</div>";
+  if(el("delivery")) el("delivery").value=checkout.delivery;
+}
+function status() {
+  if(!sync.db) return "Local storage unavailable";
+  if(!navigator.onLine) return "Offline — changes saved locally";
+  if(sync.record.cloud?.conflicts?.length) return "Conflict detected";
+  if(sync.status==="Synchronization failed") return sync.status;
+  if(sync.inFlight) return "Synchronizing";
+  if(sync.record.queue.length) return "Pending synchronization";
+  if(sync.account&&sync.record.lastSync) return "Synchronized";
+  return sync.account?sync.status:"Saved on this device";
+}
+function historyRows() {
+  return [...sync.record.history.map(row=>({...row,source:"history"})),
+    ...(sync.record.cloud?.history||[]).map(row=>({id:"cloud-"+row.version,reason:row.reason,at:row.created_at,state:row.snapshot,source:"history"}))]
+    .sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,20);
+}
+function describeOffer(offer) {
+  if(!offer) return "";
+  const state=offer.state;
+  return [offer.device?offer.device.browser+" on "+offer.device.platform:offer.source==="local"?"This browser":"Previous device",date(offer.at),
+    state.query&&"Search: "+state.query,items.get(state.nav?.product)?.name,"Cart: "+cartLines(state).reduce((sum,line)=>sum+line.quantity,0),
+    state.checkout?(state.checkout.stage==="review"?"Order review":"Delivery selection"):"Browsing"].filter(Boolean).join(" · ");
+}
+function manager() {
+  const cloud=sync.record.cloud, info=sync.describe(), label=status();
+  el("connection").hidden=navigator.onLine;
+  el("connection").textContent="Offline. You are browsing the cached demo catalog.";
+  el("recovery").hidden=!ready||!sync.offer;
+  el("recoverySummary").textContent=describeOffer(sync.offer);
+  el("syncToggle").setAttribute("aria-label","StateSync. "+label);
+  el("syncStatus").textContent=label;
+  el("authForm").hidden=Boolean(sync.account);
+  el("cloudActions").hidden=!sync.account;
+  el("syncMeta").textContent=[info.browser+" on "+info.platform,"Last successful sync: "+date(sync.record.lastSync),
+    "Pending: "+sync.record.queue.length,"Conflicts: "+(cloud?.conflicts?.length||0)].join(" · ");
+  if(sync.lastError) el("syncNotice").textContent=sync.lastError;
+  el("largeText").checked=s().appearance;
+  if(!["deviceList","historyList","conflictsList"].some(id=>el(id).contains(document.activeElement))) {
+    el("deviceList").innerHTML=(cloud?.devices||[]).map(d=>'<p class="sync-row">'+html(d.browser+" on "+d.platform+
+      (d.device_id===sync.device?" (this device)":"")+" · Last active "+date(d.seen_at))+"</p>").join("")||"<p>Sign in to see registered devices.</p>";
+    el("historyList").innerHTML=historyRows().map(row=>'<div class="sync-row section-bar"><span>'+html(row.reason+" · "+date(row.at))+
+      "</span>"+button("Restore browsing state",'data-history="'+html(row.id)+'"')+"</div>").join("")||"<p>No recoverable history yet.</p>";
+    el("conflictsList").innerHTML=(cloud?.conflicts||[]).map(c=>'<div class="sync-row"><strong>'+html(c.field)+'</strong><p>This device: '+
+      html(JSON.stringify(c.local_value))+'</p><p>Cloud: '+html(JSON.stringify(c.remote_value))+'</p><div class="actions">'+
+      button("Use this change",'data-conflict="'+html(c.id)+'" data-choice="local"')+
+      button("Keep cloud value",'data-conflict="'+html(c.id)+'" data-choice="remote"')+"</div></div>").join("")||"<p>No unresolved conflicts.</p>";
+  }
+  const allowed=Boolean(sync.account && new URLSearchParams(location.search).get("demo")==="1" &&
+    (!STATE_SYNC_CONFIG.inspectOwner || STATE_SYNC_CONFIG.inspectOwner===sync.account.id));
+  el("inspector").hidden=!allowed;
+  el("inspectorData").textContent=allowed?JSON.stringify(info,null,2):"";
+}
+function draw(reason) {
+  const state=s(), nav=state.nav;
+  if(reason==="silent") return;
+  if(reason!=="status"&&reason!=="sync") {
+    document.body.classList.toggle("large",state.appearance);
+    if(document.activeElement!==el("searchInput")||["restore","cleared","loaded"].includes(reason)) el("searchInput").value=state.draft;
+    el("home").hidden=nav.route!=="home";
+    el("catalog").hidden=nav.route!=="browse"&&!(nav.route==="product"&&!current());
+    el("product").hidden=nav.route!=="product"||!current();
+    el("comparison").hidden=nav.route!=="compare";
+    if(!el("catalog").hidden) renderCatalog(state);
+    if(!el("product").hidden) renderProduct(state,current());
+    if(!el("comparison").hidden) renderCompare(state);
+    for(const id of ["compareLink","productCompare"]) el(id).textContent="Compare ("+state.compare.length+")";
+    el("shortlistLink").textContent="Shortlist ("+state.shortlist.length+")";
+    document.querySelectorAll("#departments button").forEach(node=>node.setAttribute("aria-pressed",String(node.dataset.department===nav.department)));
+  }
+  renderCart();
+  if(el("checkoutDialog").open) renderCheckout();
+  manager();
+}
+function dialog(id) {
+  for(const item of document.querySelectorAll("dialog[open]")) if(item.id!==id) item.close();
+  if(!el(id).open) el(id).showModal();
+}
+function scrollToAnchor(name,offset=0) {
+  const target=anchors.includes(name)?el(name):el("shop");
+  if(!target?.getClientRects().length) return;
+  suppressScroll=true;
+  scrollTo({top:Math.max(0,target.getBoundingClientRect().top+scrollY+offset),behavior:"instant"});
+  setTimeout(()=>{suppressScroll=false;},220);
+}
+async function navigate(route,department=s().nav.department,product=null,clear=false) {
+  const anchor=route==="browse"?"catalog":route==="compare"?"comparison":route==="product"?"product":"shop";
+  const nav={...initial().nav,route,department,product,previous:s().nav.product||s().nav.previous,anchor};
+  if(product) nav.image=defaultVariant(items.get(product),s()).color;
+  const clean=clear?Object.fromEntries(Object.entries(initial()).filter(([key])=>key.startsWith("filter.")||["query","draft"].includes(key))):{};
+  await sync.change({...clean,nav},product?"Product viewed":route==="compare"?"Comparison opened":"Department opened",{immediate:true});
+  scrollToAnchor(anchor);
+  focus(el(route==="product"?"productTitle":route==="compare"?"comparisonTitle":route==="browse"?"catalogTitle":"shop"));
+}
+function recordScroll() {
+  if(suppressScroll||!ready||document.querySelector("dialog[open]")) return;
+  const nav=s().nav, candidates=anchors.map(el).filter(node=>node.getClientRects().length);
+  const anchor=candidates.filter(node=>node.getBoundingClientRect().top<=120).at(-1)||candidates[0];
+  if(!anchor) return;
+  const offset=Math.max(-4000,Math.min(4000,Math.round(-anchor.getBoundingClientRect().top)));
+  const key=[nav.route,nav.product,anchor.id,Math.round(offset/32)].join("|");
+  if(key===lastScrollKey) return;
+  lastScrollKey=key;
+  sync.change({nav:{...nav,anchor:anchor.id,offset}},"Scroll position");
+}
+addEventListener("scroll",()=>{clearTimeout(scrollTimer);scrollTimer=setTimeout(recordScroll,320);},{passive:true});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")recordScroll();});
+sync.addEventListener("change",event=>{
+  const reason=event.detail, nav=s().nav;
+  if(reason==="cleared") for(const id of ["cartDialog","checkoutDialog","shortlistDialog"]) if(el(id).open) el(id).close();
+  if(reason==="loaded") { ready=true; document.querySelector("main").setAttribute("aria-busy","false"); }
+  if(reason==="completed"||reason==="sync"&&sync.record.receipt?.demoTotal!=null&&!s().checkout) checkoutNotice="Demo order complete. No payment was collected.";
+  draw(reason);
+  if(reason==="restore"||reason==="loaded") scrollToAnchor(nav.anchor,nav.offset);
+  if(["local","restore","loaded"].includes(reason)) {
+    const signature=[nav.route,nav.department,nav.product].join("|");
+    if(signature!==lastTabSignature) {
+      lastTabSignature=signature;
+      const url=new URL(location.href);
+      if(nav.route==="home") url.searchParams.delete("view"); else url.searchParams.set("view",nav.route);
+      if(nav.product) url.searchParams.set("product",nav.product); else url.searchParams.delete("product");
+      history.replaceState(null,"",url);
+    }
+  }
+});
+function variantSelection() {
+  const p=current(), color=Number(el("color").value)||0, entered=el("size").value;
+  const sizes=p.sizesByColor?.[p.colors?.[color]]||p.sizes||[];
+  const size=sizes.length?String(sizes.find(n=>String(n)===entered)??sizes[0]):"";
+  return {color,size,quantity:Math.min(99,Math.max(1,Math.round(Number(el("quantity").value)||1)))};
+}
+async function toggle(field,id,max) {
+  if(!items.has(id)) return;
+  const list=s()[field];
+  if(!list.includes(id)&&list.length>=max) { notice("Remove an item before adding another."); return; }
+  await sync.change({[field]:list.includes(id)?list.filter(value=>value!==id):[...list,id]},field==="compare"?"Comparison updated":"Shortlist updated",{immediate:true});
+  if(el("shortlistDialog").open) shortlist();
+}
+function shortlist() {
+  el("shortlistItems").innerHTML=s().shortlist.map(id=>items.get(id)).filter(Boolean).map(p=>
+    '<div class="section-bar sync-row">'+button(p.name,'data-product="'+html(p.id)+'"')+
+    button("Remove",'data-save="'+html(p.id)+'"')+"</div>").join("")||"<p>Your shortlist is empty.</p>";
+}
+async function checkoutStart(p) {
+  const lines=checkoutLines(p,s());
+  if(!Object.keys(lines).length) return;
+  checkoutNotice="";
+  await sync.change({checkout:{id:crypto.randomUUID(),stage:"delivery",delivery:"standard",lines}},"Checkout started",{immediate:true});
+  renderCheckout();
+  dialog("checkoutDialog");
+}
+async function recover(offer,show=true) {
+  if(!offer) return;
+  if(el("syncDialog").open) el("syncDialog").close();
+  await sync.resume(offer);
+  if(show&&s().checkout) {checkoutNotice="";renderCheckout();dialog("checkoutDialog");}
+  notice("Shopping session restored.");
+}
+function nextProduct(direction) {
+  const p=current();
+  if(!p) return;
+  const group=[...items.values()].filter(item=>item.group===p.group);
+  const next=group[group.findIndex(item=>item.id===p.id)+direction];
+  if(next) navigate("product",p.group,next.id);
+}
+el("productHero").addEventListener("keydown",event=>{
+  if(!["ArrowLeft","ArrowRight"].includes(event.key)) return;
+  event.preventDefault();
+  nextProduct(event.key==="ArrowRight"?1:-1);
+});
+el("productHero").addEventListener("touchstart",event=>{
+  touchStart=event.touches.length===1?event.touches[0]:null;
+},{passive:true});
+el("productHero").addEventListener("touchend",event=>{
+  if(!touchStart) return;
+  const dx=event.changedTouches[0].clientX-touchStart.clientX;
+  const dy=event.changedTouches[0].clientY-touchStart.clientY;
+  touchStart=null;
+  if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.4) nextProduct(dx<0?1:-1);
+},{passive:true});
+el("searchInput").addEventListener("input",event=>sync.change({draft:event.target.value},"Search draft"));
+el("searchForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const query=el("searchInput").value.trim();
+  if(!validValue("query",query)) {notice("Search text contains unsupported characters or private information.");return;}
+  await sync.change({query,draft:query,"filter.page":1,nav:{...initial().nav,route:"browse",anchor:"catalog"}},"Search performed",{immediate:true});
+  scrollToAnchor("catalog"); focus(el("catalogTitle"));
+});
+el("filterForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const data=new FormData(event.target), number=key=>data.get(key)===""?null:Number(data.get(key));
+  const min=number("min"), max=number("max");
+  if(min!==null&&max!==null&&min>max) {notice("Minimum price must be at or below the maximum.");return;}
+  notice("");
+  await sync.change({"filter.min":min,"filter.max":max,"filter.ram":number("ram"),"filter.capacity":number("capacity"),
+    "filter.brands":data.getAll("brands"),"filter.groups":data.getAll("groups"),"filter.use":data.get("use"),"filter.sort":data.get("sort"),
+    "filter.page":1},"Filters updated",{immediate:true});
+});
+el("filters").addEventListener("toggle",e=>{if(!el("catalog").hidden&&e.target.open!==s()["filter.open"])sync.change({"filter.open":e.target.open},"Filter panel changed");});
+el("specAccordion").addEventListener("toggle",e=>{if(!el("product").hidden&&e.target.open!==s().nav.open)sync.change({nav:{...s().nav,open:e.target.open}},"Specifications updated");});
+el("variantFields").addEventListener("change",e=>{
+  const p=current(), variant=variantSelection();
+  sync.change({["variant."+p.id]:variant,nav:{...s().nav,image:e.target.id==="color"?variant.color:s().nav.image}},
+    "Product variant updated",{immediate:true});
+});
+el("compareForm").addEventListener("submit",e=>{e.preventDefault();toggle("compare",el("comparePicker").value,4);});
+el("cartItems").addEventListener("change",e=>{
+  const line=e.target.dataset.line;
+  if(line) sync.change({["cart."+line]:Math.min(99,Math.max(1,Math.round(Number(e.target.value)||1)))},"Cart quantity updated",{immediate:true});
+});
+el("checkoutContent").addEventListener("change",e=>{
+  if(e.target.id==="delivery"&&s().checkout) sync.change({checkout:{...s().checkout,delivery:e.target.value}},"Delivery option updated",{immediate:true});
+});
+el("largeText").addEventListener("change",e=>sync.change({appearance:e.target.checked},"Display preference updated"));
+el("authForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const form=e.target, data=new FormData(form);
+  for(const control of form.querySelectorAll("button"))control.disabled=true;
+  try {
+    const signed=await sync.signIn(String(data.get("email")),String(data.get("password")),e.submitter.value==="register");
+    el("syncNotice").textContent=signed?"Signed in. Checking for a previous session.":"Check your email to confirm your account, then sign in.";
+  } catch(error) {el("syncNotice").textContent=error.message;}
+  finally {form.elements.namedItem("password").value="";for(const control of form.querySelectorAll("button"))control.disabled=false;}
+});
+document.addEventListener("click",async event=>{
+  const target=event.target.closest?.("button");
+  if(!target||target.disabled) return;
+  const d=target.dataset, state=s(), p=current();
+  if(d.close) el(d.close).close();
+  else if(d.department) await navigate("browse",d.department,null,true);
+  else if(d.product&&items.has(d.product)) {
+    if(el("shortlistDialog").open) el("shortlistDialog").close();
+    await navigate("product",items.get(d.product).group,d.product);
+  }
+  else if(d.route) await navigate(d.route,d.route==="home"?null:state.nav.department,null,d.route==="home");
+  else if(d.compare) await toggle("compare",d.compare,4);
+  else if(d.save) await toggle("shortlist",d.save,12);
+  else if(d.page) {await sync.change({"filter.page":Number(d.page)},"Result page changed");scrollToAnchor("catalog");}
+  else if(d.tab) await sync.change({nav:{...state.nav,tab:d.tab,open:d.tab==="specifications"||state.nav.open}},"Product tab changed");
+  else if(d.image) await sync.change({nav:{...state.nav,image:Number(d.image)}},"Product photo changed");
+  else if(d.remove) {target.blur();await sync.change({["cart."+d.remove]:null},"Product removed from cart",{immediate:true});}
+  else if(d.history) await recover(historyRows().find(row=>row.id===d.history),false);
+  else if(d.conflict) {
+    const c=sync.record.cloud?.conflicts?.find(row=>row.id===d.conflict);
+    if(c){target.blur();await sync.change({[c.field]:d.choice==="local"?c.local_value:c.remote_value},"Conflict resolved",{immediate:true,resolve:c.id});}
+  }
+  else if(d.action==="sync") {manager();dialog("syncDialog");}
+  else if(d.action==="cart") {renderCart();dialog("cartDialog");}
+  else if(d.action==="shortlist") {shortlist();dialog("shortlistDialog");}
+  else if(d.action==="compare-current") await toggle("compare",p?.id,4);
+  else if(d.action==="shortlist-current") await toggle("shortlist",p?.id,12);
+  else if(d.action==="clear-filters") {
+    target.blur();
+    await sync.change(Object.fromEntries(Object.entries(initial()).filter(([key])=>key.startsWith("filter."))),"Filters cleared",{immediate:true});
+    renderFilters(s());
+  }
+  else if(d.action==="add-cart"&&p) {
+    const variant=variantSelection(), key="cart."+sku(p,variant.color,variant.size);
+    await sync.change({[key]:Math.min(99,(state[key]||0)+variant.quantity),["variant."+p.id]:variant},"Product added to cart",{immediate:true});
+    notice(p.name+" added to cart.");
+  }
+  else if(d.action==="buy") await checkoutStart(p);
+  else if(d.action==="begin-checkout") {
+    if(state.checkout) {checkoutNotice="";renderCheckout();dialog("checkoutDialog");}
+    else await checkoutStart(null);
+  }
+  else if(["review","edit-checkout"].includes(d.action)&&state.checkout) {
+    const delivery=el("delivery")?.value||state.checkout.delivery;
+    target.blur();
+    await sync.change({checkout:{...state.checkout,stage:d.action==="review"?"review":"delivery",delivery}},"Checkout stage updated",{immediate:true});
+  }
+  else if(d.action==="complete") {
+    target.disabled=true;
+    try {await sync.complete();}
+    catch(error){notice(error.message);target.disabled=false;}
+  }
+  else if(d.action==="sync-now") sync.schedule(0);
+  else if(d.action==="logout") {await sync.signOut();el("syncNotice").textContent="Signed out.";}
+  else if(d.action==="dismiss") sync.dismiss();
+  else if(d.action==="resume") await recover(sync.offer);
+  else if(d.action==="resume-latest") await recover(sync.offer||(sync.record.cloud?.version ?
+    {source:"cloud",state:sync.record.cloud.state} : {source:"local",state}));
+  else if(d.action==="fresh") {
+    if(el("syncDialog").open)el("syncDialog").close();
+    await sync.startNew();
+    notice("New browsing session started. Your cart is still available.");
+  }
+});
+el("departments").innerHTML=Object.entries(categories).map(([id,name])=>button(name,'data-department="'+id+'"')).join("");
+const featured=["asus-zenbook-14-oled","aer-travel-pack-4-28l","1"].map(id=>items.get(id)).filter(Boolean);
+el("homePicks").innerHTML=featured.map(card).join("");
+el("homeArt").innerHTML='<img alt="" src="'+html(path(featured[0].img))+'">';
+const linkProduct=new URLSearchParams(location.search).get("product");
+sync.init().then(()=>{
+  if(!sync.offer&&s().nav.route==="home"&&items.has(linkProduct)) {
+    const p=items.get(linkProduct);
+    navigate("product",p.group,p.id);
+  }
+}).catch(error=>sync.fail(error));
+if("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{});

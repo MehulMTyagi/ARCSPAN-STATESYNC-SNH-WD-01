@@ -1,17 +1,14 @@
 {
-  "name": "switchyard-webmorph",
+  "name": "switchyard-statesync",
   "version": "1.0.0",
   "private": true,
-  "description": "Switchyard adaptive storefront and shopping chat",
-  "dependencies": {
-    "@ai-sdk/google": "^3.0.152",
-    "ai": "^6.0.343",
-    "zod": "^4.6.7"
-  },
+  "description": "Switchyard storefront with recoverable shopping sessions",
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
     "@eslint/js": "^9.39.5",
     "@playwright/test": "^1.56.1",
     "@types/node": "^22.20.7",
+    "esbuild": "0.28.2",
     "eslint": "^9.39.5",
     "globals": "^16.5.0",
     "typescript": "^5.9.3"
@@ -19,8 +16,12 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json",
-    "build": "node scripts/build.mjs",
+    "build": "node --env-file-if-exists=.env.statesync.local scripts/build.mjs",
     "test:unit": "node --test tests/*.test.mjs",
-    "test:e2e": "npm run build && playwright test"
+    "test:e2e": "npm run build && playwright test",
+    "test:cloud": "node --env-file=.env.statesync.test node_modules/@playwright/test/cli.js test statesync-cloud.spec.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0"
   }
 }

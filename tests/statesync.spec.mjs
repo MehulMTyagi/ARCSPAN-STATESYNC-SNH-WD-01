@@ -1,0 +1,125 @@
+import { test as base, expect, chromium } from "@playwright/test";
+import { mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
+const test=base;
+async function search(page, query) {
+  await page.getByRole("searchbox",{name:"Search products"}).fill(query);
+  await page.getByRole("button",{name:"Search",exact:true}).click();
+  await expect(page.locator("#catalogTitle")).toContainText(query);
+}
+async function filter(page, name, value) {
+  if (!(await page.locator("#filters").evaluate(node=>node.open))) await page.locator("#filters summary").click();
+  await page.getByLabel(name,{exact:true}).fill(String(value));
+  await page.getByRole("button",{name:"Apply filters"}).click();
+}
+async function beginReview(page, resume = false) {
+  await page.locator("#cartToggle").click();
+  await page.getByRole("button",{name:resume?"Resume demo checkout":"Start demo checkout",exact:true}).click();
+  if(!resume) {
+    await page.getByRole("combobox",{name:"Delivery option"}).selectOption("pickup");
+    await page.getByRole("button",{name:"Review demo order"}).click();
+  }
+  await expect(page.getByRole("button",{name:"Complete demo order"})).toBeVisible();
+}
+
+test("refresh restores results, filters, search draft, product variant, comparison and checkout", async ({page})=>{
+  await page.goto("/");
+  await search(page,"travel pack");
+  await filter(page,"Min price (₹)",10000);
+  await page.locator("#results").getByRole("button",{name:"View Travel Pack 4 28L"}).click();
+  await expect(page.locator("#productTitle")).toHaveText("Travel Pack 4 28L");
+  await page.getByRole("combobox",{name:"Color",exact:true}).selectOption({label:"Navy"});
+  await page.getByLabel("Quantity",{exact:true}).fill("2");
+  await page.getByLabel("Quantity",{exact:true}).press("Tab");
+  await page.getByRole("button",{name:"Specifications",exact:true}).click();
+  await page.getByRole("button",{name:"Add to comparison"}).click();
+  await page.getByRole("button",{name:"Add to cart"}).click();
+  await expect(page.locator("#cartToggle")).toHaveText("Cart (2)");
+  await page.locator("#specs").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(450);
+  await page.getByRole("searchbox").fill("unfinished draft");
+  await beginReview(page);
+  await page.reload();
+  await expect(page.locator("#productTitle")).toHaveText("Travel Pack 4 28L");
+  await expect(page.getByRole("combobox",{name:"Color",exact:true}).locator("option:checked")).toHaveText("Navy");
+  await expect(page.getByRole("searchbox")).toHaveValue("unfinished draft");
+  await expect(page.locator("#productCompare")).toHaveText("Compare (1)");
+  await expect(page.locator("#specificationPanel")).toBeVisible();
+  await expect(page.locator("#cartToggle")).toHaveText("Cart (2)");
+  await beginReview(page,true);
+  await expect(page.locator("#checkoutContent")).toContainText("Pickup preview");
+  await page.getByRole("button",{name:"Complete demo order"}).click();
+  await expect(page.locator("#checkoutContent")).toContainText("Demo order complete.");
+  await page.reload();
+  await expect(page.locator("#cartToggle")).toHaveText("Cart (0)");
+  await expect(page.locator("#checkoutDialog")).toBeHidden();
+});
+test("persistent browser can reopen offline and continue a cached shopping session",async()=>{
+  const root=await mkdtemp(path.join(os.tmpdir(),"switchyard-browser-"));
+  const open=()=>chromium.launchPersistentContext(root,{executablePath:process.env.CHROME_PATH||"C:/Program Files/Google/Chrome/Application/chrome.exe",headless:true});
+  let context=await open();
+  try {
+    let page=context.pages()[0];
+    await page.goto("http://127.0.0.1:4189/");
+    await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
+    await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);
+    await search(page,"travel pack");
+    await filter(page,"Min price (₹)",10000);
+    await page.locator("#results").getByRole("button",{name:"View Travel Pack 4 28L"}).click();
+    await page.locator("#productImage").evaluate(image=>image.decode());
+    await context.close();
+    context=await open();
+    await context.setOffline(true);
+    page=context.pages()[0];
+    await page.goto("http://127.0.0.1:4189/");
+    await expect(page.locator("#connection")).toContainText("Offline");
+    await expect(page.locator("#productTitle")).toHaveText("Travel Pack 4 28L");
+    await page.getByRole("button",{name:"Add to cart"}).click();
+    await expect(page.locator("#cartToggle")).toHaveText("Cart (1)");
+    await page.reload();
+    await expect(page.locator("#cartToggle")).toHaveText("Cart (1)");
+  } finally {await context.close();await rm(root,{recursive:true,force:true});}
+});
+
+test("recovers an older guest session and discards an unavailable product safely", async ({page}) => {
+  await page.goto("/");
+  await search(page,"travel pack");
+  const old = new Date(Date.now()-6*24*60*60*1000).toISOString();
+  async function rewrite(record) {
+    await page.evaluate(payload=>new Promise((resolve,reject)=>{
+      const open=indexedDB.open("switchyard-statesync",1);
+      open.onerror=()=>reject(open.error);
+      open.onsuccess=()=>{
+        const db=open.result, tx=db.transaction("sessions","readwrite"), store=tx.objectStore("sessions"), get=store.get("guest");
+        get.onsuccess=()=>{
+          const data=get.result;
+          data.updatedAt=payload.old;
+          if(payload.missing) data.state.nav={...data.state.nav,route:"product",department:"bag",product:"discontinued-test-sku"};
+          store.put(data,"guest");
+        };
+        tx.oncomplete=()=>{db.close();resolve();};
+        tx.onerror=()=>reject(tx.error);
+      };
+    }),record);
+  }
+  await rewrite({old,missing:false});
+  await page.reload();
+  await expect(page.locator("#recovery")).toBeVisible();
+  await page.getByRole("button",{name:"Resume previous session"}).click();
+  await expect(page.locator("#catalogTitle")).toContainText("travel pack");
+  await rewrite({old,missing:true});
+  await page.reload();
+  await expect(page.locator("#home")).toBeVisible();
+  await expect(page.locator("#product")).toBeHidden();
+});
+
+test("build exposes StateSync assets without the retired assistant route or bundle", async ({page,request}) => {
+  await page.goto("/");
+  await expect(page).toHaveTitle(/StateSync/);
+  expect((await request.get("/api/chat")).status()).toBe(404);
+  expect((await request.get("/shopping-chat.js")).status()).toBe(404);
+  expect((await request.get("/webmorph.js")).status()).toBe(404);
+  expect((await request.get("/sw.js")).status()).toBe(200);
+});
