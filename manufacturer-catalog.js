@@ -1,4 +1,128 @@
 const manufacturerCatalog = {
+  "headphone": [
+    {
+      "id": "sony-whch720n",
+      "name": "Sony WH-CH720N",
+      "brand": "Sony",
+      "price": 8990,
+      "img": "catalog/sony-whch720n.webp",
+      "take": "A lightweight over-ear pair for calls, travel, and everyday listening.",
+      "source": "https://www.sony.com/electronics/support/wireless-headphones-bluetooth-headphones/wh-ch720n/specifications",
+      "sourceLabel": "Sony specifications",
+      "details": {
+        "Noise cancellation": "Active noise cancellation",
+        "Playback with ANC": "Up to 35 hours",
+        "Connectivity": "Bluetooth 5.2 / 3.5 mm",
+        "Drivers": "30 mm"
+      },
+      "weight": "192 g",
+      "colors": [
+        "Black"
+      ]
+    },
+    {
+      "id": "sony-ult-wear",
+      "name": "Sony ULT WEAR",
+      "brand": "Sony",
+      "price": 16990,
+      "img": "catalog/sony-ult-wear.webp",
+      "take": "Foldable noise-cancelling headphones with adjustable bass.",
+      "source": "https://www.sony.co.uk/electronics/support/wireless-headphones-bluetooth-headphones/wh-ult900n/specifications",
+      "sourceLabel": "Sony specifications",
+      "details": {
+        "Noise cancellation": "Active noise cancellation",
+        "Playback with ANC": "Up to 30 hours",
+        "Connectivity": "Bluetooth 5.2 / 3.5 mm",
+        "Drivers": "40 mm"
+      },
+      "weight": "255 g",
+      "colors": [
+        "Black"
+      ]
+    },
+    {
+      "id": "sony-wh1000xm5",
+      "name": "Sony WH-1000XM5",
+      "brand": "Sony",
+      "price": 26990,
+      "img": "catalog/sony-wh1000xm5.webp",
+      "take": "Over-ear wireless headphones with active noise cancellation and LDAC support.",
+      "source": "https://www.sony.com/electronics/support/wireless-headphones-bluetooth-headphones/wh-1000xm5/specifications",
+      "sourceLabel": "Sony specifications",
+      "details": {
+        "Noise cancellation": "Active noise cancellation",
+        "Playback with ANC": "Up to 30 hours",
+        "Connectivity": "Bluetooth 5.2 / 3.5 mm",
+        "Drivers": "30 mm"
+      },
+      "weight": "250 g",
+      "colors": [
+        "Black"
+      ]
+    }
+  ],
+  "monitor": [
+    {
+      "id": "asus-proart-pa278qv",
+      "name": "ASUS ProArt PA278QV",
+      "brand": "ASUS",
+      "price": 24990,
+      "img": "catalog/asus-proart-pa278qv.webp",
+      "take": "A 27-inch IPS display for editing and desk work.",
+      "source": "https://www.asus.com/uk/displays-desktops/monitors/proart/proart-display-pa278qv/techspec/",
+      "sourceLabel": "ASUS specifications",
+      "details": {
+        "Max refresh rate": "75 Hz",
+        "Resolution": "2560 × 1440",
+        "Panel": "27-inch IPS",
+        "Stand adjustment": "Height, tilt, swivel and pivot"
+      },
+      "ports": "HDMI, DisplayPort, Mini DisplayPort, DVI and USB hub",
+      "colors": [
+        "Black"
+      ]
+    },
+    {
+      "id": "asus-tuf-vg27aq",
+      "name": "ASUS TUF VG27AQ",
+      "brand": "ASUS",
+      "price": 22990,
+      "img": "catalog/asus-tuf-vg27aq.webp",
+      "take": "A 27-inch gaming display with up to 165 Hz and QHD resolution.",
+      "source": "https://www.asus.com/au/displays-desktops/monitors/tuf-gaming/tuf-gaming-vg27aq/techspec/",
+      "sourceLabel": "ASUS specifications",
+      "details": {
+        "Max refresh rate": "165 Hz",
+        "Resolution": "2560 × 1440",
+        "Panel": "27-inch IPS",
+        "Stand adjustment": "Height, tilt, swivel and pivot"
+      },
+      "ports": "HDMI, DisplayPort and audio",
+      "colors": [
+        "Black"
+      ]
+    },
+    {
+      "id": "asus-tuf-vg249q1a",
+      "name": "ASUS TUF VG249Q1A",
+      "brand": "ASUS",
+      "price": 13990,
+      "img": "catalog/asus-tuf-vg249q1a.webp",
+      "take": "A compact 23.8-inch Full HD gaming monitor with up to 165 Hz.",
+      "source": "https://www.asus.com/displays-desktops/monitors/tuf-gaming/tuf-gaming-vg249q1a/",
+      "sourceLabel": "ASUS specifications",
+      "details": {
+        "Max refresh rate": "165 Hz",
+        "Resolution": "1920 × 1080",
+        "Panel": "23.8-inch IPS",
+        "Stand adjustment": "Tilt"
+      },
+      "ports": "HDMI, DisplayPort and audio",
+      "colors": [
+        "Black"
+      ]
+    }
+  ],
   "laptop": [
     {
       "id": "thinkpad-e14-gen-6-amd",

@@ -95,8 +95,8 @@ function budgetPanel() {
     esc(money({ price:Number(view.filters.budget || lowest.price) })) + '. Lowest demo price is ' + esc(money(lowest)) +
     '.</p>' + budgetForm() + detailsButton(lowest, "View lowest-priced match") + '</section>';
 }
-const comparisonPanels = { laptop:"compare", bag:"bagCompare", shoe:"shoeCompare" };
-const viewedProducts = { laptop:[], bag:[], shoe:[] };
+const comparisonPanels = { laptop:"compare", bag:"bagCompare", shoe:"shoeCompare", headphone:"headphoneCompare", monitor:"monitorCompare" };
+const viewedProducts = { laptop:[], bag:[], shoe:[], headphone:[], monitor:[] };
 const dismissedComparisons = new Set();
 const dismissedPaths = new Set();
 
@@ -113,6 +113,12 @@ function updateComparisonNotice() {
   const text = $("#comparisonNoticeText");
   if (text.textContent !== message) text.textContent = message;
   $("#comparisonNotice [data-compare-shortlist]").textContent = "Compare " + label;
+  const reason = "You browsed at least three different " + label + " in this session. The comparison starts with your three most recently viewed matches.";
+  const disclosure = $("#comparisonNoticeWhy");
+  if ($("#comparisonNoticeReason").textContent !== reason) {
+    disclosure.open = false;
+    $("#comparisonNoticeReason").textContent = reason;
+  }
 }
 
 function inferShoppingPath(id) {
@@ -186,6 +192,8 @@ const panelRenderers = {
   compare: () => productComparison(),
   bagCompare: () => productComparison(),
   shoeCompare: () => productComparison(),
+  headphoneCompare: () => productComparison(),
+  monitorCompare: () => productComparison(),
   fit: product => '<h2>' + esc(product.name) + ' fit</h2><p>' + esc(product.fit || product.design) +
     '</p><a class="workflowButton" href="#variants">Choose color and size</a>',
   packing: product => '<h2>What fits in ' + esc(product.name) + '</h2><p>' + product.packing.map(esc).join(' · ') +

@@ -268,6 +268,8 @@ test("a shortlist is inferred from browsing and follow-up intent changes the sam
   await expect(notice).toBeHidden();
   await page.locator('[data-slide-index="3"]').click();
   await expect(notice).toContainText("Compare the laptops you viewed?");
+  await notice.getByText("Why am I seeing this?").click();
+  await expect(notice).toContainText("You browsed at least three different laptops");
   expect(await notice.evaluate(el => el.getBoundingClientRect().bottom < document.querySelector("#shopChatToggle").getBoundingClientRect().top)).toBe(true);
   await notice.getByRole("button",{name:"Compare laptops"}).click();
   await expect(notice).toBeHidden();
@@ -281,6 +283,22 @@ test("a shortlist is inferred from browsing and follow-up intent changes the sam
   await search(page,"Compare these for gaming");
   expect(await selected()).toEqual(models);
   await expect(page.locator("#tech-compare tbody th").first()).toHaveText("Graphics");
+});
+
+test("monitor and headphone comparisons show only different specs on request", async ({page}) => {
+  await search(page, "Compare monitors");
+  const table = page.locator("#tech-compare");
+  await expect(table.getByRole("rowheader",{name:"Max refresh rate"})).toBeVisible();
+  await expect(table.getByRole("columnheader",{name:/ProArt PA278QV/})).toBeVisible();
+  await search(page, "Compare headphones");
+  await expect(table.getByRole("rowheader",{name:"Noise cancellation"})).toBeVisible();
+  await expect(table.getByRole("rowheader",{name:"Playback with ANC"})).toBeVisible();
+  await page.getByRole("button",{name:"Show only relevant differences"}).click();
+  await expect(table.getByRole("rowheader",{name:"Noise cancellation"})).toHaveCount(0);
+  await expect(table.getByRole("rowheader",{name:"Connectivity"})).toHaveCount(0);
+  await expect(table.getByRole("rowheader",{name:"Playback with ANC"})).toBeVisible();
+  await page.getByRole("button",{name:"Show all specs"}).click();
+  await expect(table.getByRole("rowheader",{name:"Noise cancellation"})).toBeVisible();
 });
 
 test("swiping bags and using the shoe carousel each suggest an independent comparison", async ({page}) => {

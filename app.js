@@ -8,7 +8,12 @@ function detect(text) {
   const namedMatches = namedLaptops(normalized);
   const product = allProducts.find(item => normalized.includes(item.name.toLowerCase())) ||
     (namedMatches.length === 1 ? products.laptop.find(item => item.id === namedMatches[0]) : undefined);
-  let choices = categoryKeys.filter((category, index) => [laptop, bag, shoe][index]);
+  const headphone = /\b(headphones?|headsets?|sony|wh-1000xm5|wh-ch720n|ult wear)\b/.test(normalized);
+  const monitor = /\b(monitors?|proart|pa278qv|vg27aq|vg249q1a)\b/.test(normalized);
+  let choices = categoryKeys.filter((category, index) => [laptop, bag, shoe, headphone, monitor][index]);
+  if ((headphone || monitor) && !/\b(laptops?|computers?|notebooks?|thinkpads?)\b/.test(normalized)) {
+    choices = choices.filter(category => category !== "laptop");
+  }
   const laptopCarrier = /\blaptop\s+(bag|backpack|sleeve)\b|\b(bag|backpack|sleeve)\b[^!?]*\b(?:for|fits?|holds?|carry)\b[^!?]*\blaptop\b/.test(normalized);
   if (bag && laptopCarrier && !/\b(coding|gaming|ssd|ram)\b/.test(normalized)) choices = choices.filter((category) => category !== "laptop");
   if (product && choices.length <= 1) choices = categoryKeys.filter((category) => products[category].includes(product));
@@ -34,7 +39,7 @@ function detect(text) {
   const readable = /\b(larger? text|big(?:ger)? text|text (?:larger|bigger)|easier to read|low vision)\b/.test(normalized) ? true
     : /\b(normal text|default text|smaller text|text smaller)\b/.test(normalized) ? false : undefined;
   return {
-    choices, product, quick, readable, detailFields,
+    choices, product, quick, readable, comparison, detailFields,
     comparisonIds, comparisonGoal: comparison ? (portability ? "travel" : gaming ? "gaming" : coding ? "work" : undefined) : undefined,
     signals: [coding && "work", gaming && "gaming", portability && "portable", comparison && "compare", quick && "quick", budget && "budget", (bag && (capacity || /pack|carry|fits?|sleeve/.test(normalized))) && "packing",
       (bag && /\b(travel|weekend|trip|carry.on|flight)\b/.test(normalized)) && "bagTravel",
@@ -58,10 +63,10 @@ function detect(text) {
   };
 }
 
-const categoryKeys = ["laptop", "bag", "shoe"];
-const categoryNames = { laptop: "Laptops", bag: "Bags", shoe: "Shoes" };
-const departmentRanks = { laptop: ["price", "weight", "battery"], bag: ["price", "capacity"], shoe: ["price"] };
-const allProducts = [...manufacturerCatalog.laptop, ...manufacturerCatalog.bag, ...products.shoe];
+const categoryKeys = ["laptop", "bag", "shoe", "headphone", "monitor"];
+const categoryNames = { laptop: "Laptops", bag: "Bags", shoe: "Shoes", headphone:"Headphones", monitor:"Monitors" };
+const departmentRanks = { laptop: ["price", "weight", "battery"], bag: ["price", "capacity"], shoe: ["price"], headphone:["price","weight"], monitor:["price"] };
+const allProducts = Object.values(products).flat();
 const $ = (selector) => document.querySelector(selector);
 const wrapper = $(".sliderWrapper");
 const highlights = $("#productHighlights");
@@ -73,7 +78,7 @@ const dataKey = "sneakers-webmorph-layout";
 let preferences = {};
 try { preferences = JSON.parse(localStorage.getItem(dataKey)) || {}; } catch {}
 if (!preferences || Array.isArray(preferences) || typeof preferences !== "object") preferences = {};
-/** @type {{ category:string|null, filters:Record<string,string|number>, quick:boolean, standard:boolean, laptopMode:string, readable:boolean, rank?:string, signals?:string[], hints?:string[], detailFields?:string[], comparisonIds?:string[], comparisonGoal?:string, inferred?:string, pathStep?:number, pathPanel?:string, preferredPanel?:string, portability?:boolean }} */
+/** @type {{ category:string|null, filters:Record<string,string|number>, quick:boolean, standard:boolean, laptopMode:string, readable:boolean, rank?:string, signals?:string[], hints?:string[], detailFields?:string[], comparisonIds?:string[], comparisonGoal?:string, differencesOnly?:boolean, inferred?:string, pathStep?:number, pathPanel?:string, preferredPanel?:string, portability?:boolean }} */
 let view = { category: null, filters: {}, quick: false, standard: false, laptopMode: "browse", readable: Boolean(preferences.readable) };
 let previous = null;
 let visible = originalProducts;
@@ -145,7 +150,7 @@ function department(category, request = null, productId = null, followUp = false
   const standard = followUp ? view.standard && !request?.laptopMode : Boolean(preferences[category]) && !request?.laptopMode;
   const carrySignals = followUp && !request?.laptopMode ? view.signals || [] : [];
   const signals = WebMorph.validateHints([...new Set([...carrySignals, ...(request?.signals || []), laptopMode,
-    applied.budget && "budget", request?.quick && "quick", request?.portability && "portable",
+    applied.budget && "budget", request?.comparison && comparisonPanels[category], request?.quick && "quick", request?.portability && "portable",
     applied.use === "Coding & work" && "work", applied.use === "Gaming & creative" && "gaming",
     category === "shoe" && (applied.size || applied.color) && "fit",
     category === "bag" && (applied.capacity || applied.sleeve || applied.use) && "packing"].filter(id => id && id !== "browse"))]);
@@ -153,6 +158,7 @@ function department(category, request = null, productId = null, followUp = false
     category, filters: applied, signals, hints: request?.hints || [],
     comparisonIds: request?.comparisonIds?.length ? request.comparisonIds
       : followUp && view.category === category && (!request?.laptopMode || request.laptopMode === "compare") ? view.comparisonIds : undefined,
+    differencesOnly: followUp && view.category === category && view.differencesOnly,
     comparisonGoal: request?.comparisonGoal || (existingComparison ? view.comparisonGoal : undefined),
     detailFields: request?.detailFields?.length ? request.detailFields : followUp ? view.detailFields : [],
     quick: category === "laptop" ? signals.includes("quick") : Boolean(request?.quick || (followUp && view.quick)),
@@ -212,7 +218,9 @@ function renderNavigation() {
   const links = {
     laptop: [["product", "Specifications"], ["performance", "Performance"]],
     bag: [["product", "Capacity & design"], ["packing", "What fits"]],
-    shoe: [["product", "Fit & sizes"], ["variants", "Colors & sizes"]]
+    shoe: [["product", "Fit & sizes"], ["variants", "Colors & sizes"]],
+    headphone: [["product", "Headphone details"], ["accessorySpecs", "Sound & connectivity"]],
+    monitor: [["product", "Monitor details"], ["accessorySpecs", "Display & ports"]]
   };
   const nav = $("#taskNav");
   nav.classList.toggle("productNames", Boolean(view.category));
@@ -259,7 +267,7 @@ function rebuild(id) {
   index = Math.max(0, visible.findIndex((p) => p.id === id));
   if (visible[index]) selectedProducts[view.category] = visible[index].id;
   layoutPlan = planForView();
-  if (layoutPlan.some(panel => panel.id === "compare") && !view.comparisonIds) {
+  if (layoutPlan.some(panel => panel.id === comparisonPanels[view.category]) && !view.comparisonIds) {
     const current = visible[index];
     view.comparisonIds = (current ? [current, ...visible.filter(product => product !== current)] : [])
       .slice(0,3).map(product => product.id);
@@ -295,7 +303,7 @@ function productComparison() {
   const category = view.category;
   const isLaptop = category === "laptop";
   const plural = categoryNames[category].toLowerCase();
-  const singular = { laptop:"Laptop", bag:"Bag", shoe:"Shoe" }[category];
+  const singular = { laptop:"Laptop", bag:"Bag", shoe:"Shoe", headphone:"Headphones", monitor:"Monitor" }[category];
   const selected = view.comparisonIds || [];
   const matches = new Set(visible.map(product => product.id));
   const catalog = [...visible, ...products[category].filter(product => !matches.has(product.id))];
@@ -313,13 +321,16 @@ function productComparison() {
   if (comparisons.length < 2) return controls + '<p role="status">Choose at least two ' + plural + ' to see their specs side by side.</p>';
   /** @type {Array<[string, (item:CatalogItem) => string]>} */
   const rows = [["Demo price", money], ["Processor", (item) => item.cpu], ["Memory", (item) => item.ram + " GB"], ["SSD", (item) => item.ssd + " GB"],
-    ["Graphics", (item) => item.gpu], ["Battery capacity", (item) => item.battery], ["Weight", (item) => item.weight], ["Ports", (item) => item.ports]];
+    ["Graphics", (item) => item.gpu], ["Battery capacity", (item) => item.battery], ["Weight", (item) => item.weight],
+    ["Ports", (item) => item.ports], ["Display", (item) => item.screen]];
   if (!isLaptop) {
     /** @type {Array<[string, (item:CatalogItem) => string]>} */
     const categoryRows = category === "bag"
       ? [["Capacity", item => item.capacity + " L"], ["Laptop fit", item => item.sleeve], ["Material", item => item.material], ["Design", item => item.design]]
       : [["Fit", item => item.fit], ["Best for", item => item.details?.["Best for"] || item.use], ["Upper", item => item.details?.Upper], ["Design", item => item.design]];
-    rows.splice(1, rows.length - 1, ...categoryRows);
+    const accessory = accessoryFields[category];
+    const selectedRows = accessory ? accessory.map(field => [productFactRows(comparisons[0])[field][1], item => productFactRows(item)[field][2]]) : categoryRows;
+    rows.splice(1, rows.length - 1, ...selectedRows);
   }
   const mobile = '<section class="compareCards" aria-label="Comparison at a glance"><h2>Compare at a glance</h2><ul>' +
     comparisons.map((item) => '<li><h3>' + esc(item.name) + '</h3>' +
@@ -328,13 +339,26 @@ function productComparison() {
   const leadRows = comparisonOrder[view.comparisonGoal] || [];
   rows.sort((first, second) => (leadRows.includes(first[0]) ? leadRows.indexOf(first[0]) : leadRows.length) -
     (leadRows.includes(second[0]) ? leadRows.indexOf(second[0]) : leadRows.length));
+  const toggle = button(view.differencesOnly ? "Show all specs" : "Show only relevant differences",
+    'class="workflowButton comparisonDifference" data-differences-only aria-pressed="' + Boolean(view.differencesOnly) +
+    '" aria-controls="tech-compare"');
+  const laptopLabels = { memory:"Memory", graphics:"Graphics", storage:"SSD" };
+  const requestedLabels = (view.detailFields || []).map(field =>
+    (isLaptop && laptopLabels[field]) || productFactRows(comparisons[0])[field]?.[1])
+    .filter(label => rows.some(([name]) => name === label));
+  const relevantLabels = requestedLabels.length ? requestedLabels : leadRows;
+  const relevant = view.differencesOnly && relevantLabels.length ? rows.filter(([label]) => relevantLabels.includes(label)) : rows;
+  const displayed = view.differencesOnly ? relevant.filter(([, value]) =>
+    new Set(comparisons.map(value).filter(Boolean).map(item => String(item).trim().toLowerCase())).size > 1) : rows;
   const travelCards = view.comparisonGoal === "travel" ? '<section class="travelComparison"><h2>Travel trade-offs</h2><ul>' +
     comparisons.map(item => '<li><strong>' + esc(item.name) + '</strong>' +
       specs([["Weight",item.weight],["Battery capacity",item.battery],["Ports",item.ports]]) + '</li>').join("") + '</ul></section>' : "";
-  return controls + travelCards + mobile + '<details class="compareDetails" open><summary>Full comparison specs</summary><div id="tech-compare" class="compareScroll" tabindex="0" aria-label="Compare ' + plural + '"><table><caption>Compare ' + plural + '</caption><thead><tr><th scope="col">Specification</th>' +
+  return controls + toggle + (view.differencesOnly ? "" : travelCards + mobile) + '<details class="compareDetails" open><summary>Full comparison specs</summary><div id="tech-compare" class="compareScroll" tabindex="0" aria-label="Compare ' + plural + '">' +
+    (!displayed.length ? '<p class="comparisonEmpty" role="status">The selected products share the same listed specs for this goal.</p>' : "") +
+    '<table><caption>Compare ' + plural + '</caption><thead><tr><th scope="col">Specification</th>' +
     comparisons.map((item) => '<th scope="col">' + esc(item.name) + '<small>' +
       (matches.has(item.id) ? "Matches current filters" : "Outside current filters") + '</small></th>').join("") +
-    '</tr></thead><tbody>' + rows.map(([label, value]) =>
+    '</tr></thead><tbody>' + displayed.map(([label, value]) =>
       '<tr><th scope="row">' + label + '</th>' + comparisons.map((item) => '<td>' + esc(value(item) || "—") + '</td>').join("") + '</tr>').join("") +
     '<tr><th scope="row">Product page</th>' + comparisons.map((item) => '<td>' +
       button("View details", 'class="workflowButton" data-compare="' + esc(item.id) + '" aria-label="View details for ' + esc(item.name) + '"') + '</td>').join("") + '</tr>' +
@@ -342,7 +366,7 @@ function productComparison() {
 }
 function updateComparisonDetails() {
   const details = $(".compareDetails");
-  if (details) details.open = !narrowComparison.matches && !view.readable && view.comparisonGoal !== "travel";
+  if (details) details.open = Boolean(view.differencesOnly) || (!narrowComparison.matches && !view.readable && view.comparisonGoal !== "travel");
 }
 narrowComparison.addEventListener("change", () => { if (view.category) rebuild(visible[index]?.id); });
 function laptopReason() {
@@ -404,6 +428,12 @@ function adaptiveDetails(p) {
   if (view.standard) return view.category === "laptop"
     ? specs([["Processor",p.cpu],["Memory",p.ram + " GB"],["SSD storage",p.ssd + " GB"],["Weight",p.weight]]) + source
     : source;
+  if (accessoryFields[view.category]) {
+    const facts = productFactRows(p);
+    const keys = [...new Set([...(view.detailFields || []), ...accessoryFields[view.category]])];
+    return '<section id="accessorySpecs"><h2>Specifications</h2>' +
+      specs(keys.map(key => facts[key]).filter(row => row?.[2]).map(([,label,value]) => [label,value])) + '</section>' + source;
+  }
   if (view.category === "laptop") {
     const detailSections = {
       portable: ["travelDetails", "Ports & connectivity", [["Weight",p.weight],["Battery capacity",p.battery],["Ports",p.ports],["Connectivity",p.wireless]]],
@@ -457,12 +487,19 @@ function renderDepartmentGuide(p) {
       esc(p.name) + ' is useful for carrying.</p><ul class="packingList">' + p.packing.map((item) => '<li>' + esc(item) + '</li>').join("") +
       '</ul></div><div><h3>' + (alternative.capacity > p.capacity ? "Need more room?" : "Prefer a smaller carry?") + '</h3>' +
       pickCard("bag", alternative, alternative.capacity + " L · " + alternative.design) + '</div></div>';
-  } else {
+  } else if (view.category === "shoe") {
     const sneakers = [originalProducts[0], originalProducts[1], originalProducts[2]];
     guide.innerHTML = '<div class="guideWrap"><h2>From the original sneaker lineup</h2><p>Explore three silhouettes that started the collection.</p>' +
       '<div class="shoeEdit">' + sneakers.map((item) => pickCard("shoe", item, item.design)).join("") + '</div></div>';
+  } else {
+    guide.innerHTML = '<div class="guideWrap"><h2>Explore more ' + esc(categoryNames[view.category].toLowerCase()) +
+      '</h2><div class="pickGrid">' + products[view.category].filter(item => item !== p).map(item => pickCard(view.category,item,item.take)).join("") + '</div></div>';
   }
 }
+const accessoryFields = {
+  headphone:["noise", "playback", "weight", "connectivity", "drivers"],
+  monitor:["refresh", "resolution", "panel", "ports", "stand"]
+};
 const detailTerms = {
   capacity: /\b(capacity|volume|lit(?:re|er)s?)\b/, design: /\b(design|style|silhouette)\b/,
   type: /\b(?:type|kind) of (?:bag|shoe|backpack)|\b(?:bag|shoe) type\b/,
@@ -471,11 +508,21 @@ const detailTerms = {
   size: /\b(sizes?|sizing)\b/, color: /\b(colou?rs?|colou?rways?)\b/, brand: /\bbrand\b/,
   use: /\b(best for|use case|intended use)\b/, weight: /\b(weight|weighs?)\b/,
   battery: /\bbatter(?:y|ies)\b/, ports: /\b(ports?|connectivity|usb-c|hdmi)\b/,
+  noise: /\b(anc|noise.cancel(?:ing|ling|lation)?|noise reduction)\b/, playback: /\b(playback|battery life|listening time)\b/,
+  connectivity: /\b(bluetooth|wireless|wired|codecs?)\b/, drivers: /\bdrivers?\b/,
+  refresh: /\b(refresh|hertz|\d+\s*hz)\b/, resolution: /\b(resolution|1440p|1080p|qhd|fhd)\b/,
+  panel: /\b(panel|ips|screen size)\b/, stand: /\b(stand|ergonomic|height adjustment)\b/,
   display: /\b(display|screen)\b/, processor: /\b(processor|cpu)\b/,
   graphics: /\b(graphics|gpu)\b/, memory: /\b(memory|ram)\b/, storage: /\b(storage|ssd)\b/
 };
 function productFactRows(p) {
   return {
+    noise: ["◉", "Noise cancellation", p.details?.["Noise cancellation"]],
+    playback: ["◫", "Playback with ANC", p.details?.["Playback with ANC"]],
+    connectivity: ["↔", "Connectivity", p.details?.Connectivity], drivers: ["◉", "Drivers", p.details?.Drivers],
+    refresh: ["▣", "Max refresh rate", p.details?.["Max refresh rate"]],
+    resolution: ["▣", "Resolution", p.details?.Resolution], panel: ["▦", "Panel", p.details?.Panel],
+    stand: ["↔", "Stand adjustment", p.details?.["Stand adjustment"]],
     capacity: ["▣", "Capacity", p.capacity && p.capacity + " L"], design: ["◇", "Design", p.design],
     type: ["▦", "Type", p.design && (p.design.match(/backpack|daypack|sling|duffel|tote|sneaker|trainer|high-top|low-top/i)?.[0] || p.design)],
     material: ["▤", p.details ? "Upper material" : "Material", p.material || p.details?.Upper],
@@ -514,7 +561,7 @@ function renderHighlights(p) {
   const values = productFactRows(p);
   if (values.size) values.size = ["↔", size ? "Selected size" : "Available sizes", sizeValue];
   if (values.color && color) values.color = ["◉", "Color", productColorLabel(p, color)];
-  const rows = [...new Set([...requested, ...defaults[view.category]])].map(key => values[key]).filter(row => row?.[2]).slice(0, 4);
+  const rows = [...new Set([...requested, ...(defaults[view.category] || accessoryFields[view.category])])].map(key => values[key]).filter(row => row?.[2]).slice(0, 4);
   highlights.setAttribute("aria-label", p.name + " key details");
   highlights.innerHTML = rows.map(([icon, label, value]) =>
     '<div class="feature"><span class="featureGlyph" aria-hidden="true">' + icon + '</span><span class="featureTitle">' +
@@ -713,6 +760,11 @@ document.addEventListener("click", (event) => {
     renderCurrent(false);
     inferShoppingPath("shoeEveryday");
     $(".sizes [aria-pressed='true']")?.focus({ preventScroll: true });
+  } else if (control.hasAttribute("data-differences-only")) {
+    savePreviousView();
+    view = { ...view, differencesOnly:!view.differencesOnly };
+    renderWorkspace(p);
+    $("[data-differences-only]")?.focus({preventScroll:true});
   } else if (comparisonGoal && Object.hasOwn(comparisonOrder, comparisonGoal)) {
     savePreviousView();
     view = { ...view, comparisonGoal };

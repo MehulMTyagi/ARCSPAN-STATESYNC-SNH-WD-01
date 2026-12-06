@@ -771,6 +771,11 @@ footer {
 }
 #comparisonNotice:has(~ #shopChat:not([hidden])) { display: none; }
 #comparisonNotice p { margin: 0 0 7px; font-weight: 700; }
+#comparisonNoticeWhy { margin-top: 8px; color: var(--chat-muted); font-size: .9rem; }
+#comparisonNoticeWhy summary { cursor: pointer; color: var(--chat-mint); }
+#comparisonNoticeWhy p { margin: 5px 0 0; font-weight: 400; }
+.comparisonDifference { margin: 0 0 12px; }
+.comparisonEmpty { padding: 0 12px; }
 .compareNoticeAction, .compareNoticeDismiss { font: inherit; cursor: pointer; color: var(--chat-mint); }
 .compareNoticeAction { padding: 4px 9px; border: 1px solid var(--chat-green); border-radius: 5px; background: var(--chat-green); }
 .compareNoticeAction:hover { background: #105c44; }

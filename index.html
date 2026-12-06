@@ -21,7 +21,7 @@
             </div>
             <div class="navItem">
                 <form class="search" id="shopSearch" role="search">
-                    <input type="text" placeholder="Search shoes, laptops, bags..." class="searchInput" aria-label="Shopping goal" maxlength="160" required>
+                    <input type="text" placeholder="Search products..." class="searchInput" aria-label="Shopping goal" maxlength="160" required>
                     <button type="submit" class="searchSubmit" aria-label="Search"><img src="./img/search.png" width="20" height="20" alt=""></button>
                 </form>
             </div>
@@ -34,6 +34,8 @@
             <button type="button" data-department="laptop">Laptops</button>
             <button type="button" data-department="bag">Bags</button>
             <button type="button" data-department="shoe">Shoes</button>
+            <button type="button" data-department="headphone">Headphones</button>
+            <button type="button" data-department="monitor">Monitors</button>
         </div>
         <div class="navBottom" id="taskNav" aria-label="Product navigation" hidden>
         </div>
@@ -57,7 +59,7 @@
         </section>
     </main>
     <div id="shoppingSections" role="navigation" aria-label="Product details" hidden></div>
-    <section id="laptopWorkflow" aria-label="Laptop shopping options" hidden>
+    <section id="laptopWorkflow" aria-label="Shopping options" hidden>
         <div class="workflowInner">
             <div class="workflowBar">
                 <p id="laptopReason" role="status"></p>
@@ -131,6 +133,8 @@
                     <li class="fListItem"><button type="button" class="footerDepartment" data-department="shoe">Shoes</button></li>
                     <li class="fListItem"><button type="button" class="footerDepartment" data-department="laptop">Laptops</button></li>
                     <li class="fListItem"><button type="button" class="footerDepartment" data-department="bag">Bags</button></li>
+                    <li class="fListItem"><button type="button" class="footerDepartment" data-department="headphone">Headphones</button></li>
+                    <li class="fListItem"><button type="button" class="footerDepartment" data-department="monitor">Monitors</button></li>
                         </ul>
             </div>
         </div>
@@ -158,6 +162,10 @@
     <aside id="comparisonNotice" aria-label="Comparison suggestion" hidden>
         <p id="comparisonNoticeText" role="status"></p>
         <button type="button" class="compareNoticeAction" data-compare-shortlist>Compare viewed products</button>
+        <details id="comparisonNoticeWhy">
+            <summary>Why am I seeing this?</summary>
+            <p id="comparisonNoticeReason"></p>
+        </details>
         <button type="button" class="compareNoticeDismiss" data-dismiss-compare aria-label="Dismiss comparison suggestion">×</button>
     </aside>
     <button type="button" id="shopChatToggle" aria-label="Shopping chat" aria-controls="shopChat" aria-expanded="false">

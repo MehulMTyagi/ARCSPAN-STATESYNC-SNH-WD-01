@@ -107,7 +107,7 @@ function summarizeLayout() {
   if (!view.standard && view.category === "laptop") return laptopReason() + " " + count + ".";
   if (view.category === "bag") return "I opened Bags with capacity, compartments and laptop fit up front. " + count + ".";
   if (view.category === "shoe") return "I opened Shoes with product names, available sizes and colors. " + count + ".";
-  return "I opened the laptop catalog. " + count + ".";
+  return "I opened " + categoryNames[view.category] + ". " + count + ".";
 }
 
 function announceChatLayout(category, prefix = "") {
@@ -172,7 +172,7 @@ function respondLocally(text) {
       actions: plan.categories.map((category) => ({ label: categoryNames[category], run: () => applyChatPlan(plan, category) }))
     });
   } else {
-    addChatMessage("I can help you shop for laptops, bags, and shoes. Tell me the product and what matters to you, such as budget, size, or weight.");
+    addChatMessage("I can help you shop for laptops, bags, shoes, headphones, and monitors. Tell me the product and what matters to you, such as budget, size, or weight.");
   }
 }
 
@@ -210,7 +210,7 @@ function handleAIReply(result, message = "") {
     const selected = products[category].find((product) => product.id === result.productId);
     const laptopMode = category === "laptop" && parsed.laptopMode && (!result.mode || result.mode === "browse") ? parsed.laptopMode : laptopModes.includes(result.mode) ? result.mode : null;
     department(category, {
-      signals, hints, detailFields:fields, comparisonIds:parsed.comparisonIds, comparisonGoal:parsed.comparisonGoal, budget: f.budget, ram: f.ram, ssd: f.ssd, capacity: f.capacity, sleeve: f.sleeve,
+      signals, hints, detailFields:fields, comparisonIds:parsed.comparisonIds, comparisonGoal:parsed.comparisonGoal, comparison:parsed.comparison, budget: f.budget, ram: f.ram, ssd: f.ssd, capacity: f.capacity, sleeve: f.sleeve,
       size: f.size, sizeSystem: f.sizeSystem, color: f.color, brand: f.brand, laptopMode, rank: result.rank,
       laptopUse: f.use || parsed.laptopUse, bagUse: f.use || parsed.bagUse, shoeUse: f.use || parsed.shoeUse, quick: result.quick === true,
       readable: typeof result.readable === "boolean" ? result.readable : undefined
