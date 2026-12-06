@@ -1,4 +1,5 @@
 import { StateSync, defaultVariant, checkoutLines } from "./statesync-browser.mjs";
+import { mountShoppingChat } from "./shopping-chat.mjs";
 import { items, cartLines, initial, sku, parseSku, anchors, validValue } from "./statesync-state.mjs";
 
 const sync = new StateSync(STATE_SYNC_CONFIG);
@@ -13,7 +14,7 @@ const date = value=>value?new Date(value).toLocaleString():"None yet";
 const words = text=>String(text||"").toLowerCase().match(/[a-z0-9]+/g)||[];
 const button = (text,attrs="")=>'<button type="button" '+attrs+'>'+html(text)+'</button>';
 let suppressScroll=false, scrollTimer, ready=false, checkoutNotice="", lastScrollKey="";
-let lastTabSignature="", lastProductId=null, touchStart=null;
+let lastTabSignature="", lastCarouselGroup=null, touchStart=null;
 
 function notice(text) { el("shopNotice").textContent=text; el("shopNotice").hidden=!text; }
 function options(select,list,selected) {
@@ -74,27 +75,78 @@ function renderCatalog(state) {
   el("pages").innerHTML=count===1?"":Array.from({length:count},(_,i)=>button(i+1,'data-page="'+(i+1)+'" '+(page===i+1?'aria-current="page" disabled':""))).join("");
   renderFilters(state);
 }
+function pick(p,description=p.take||p.design||p.brand) {
+  return '<button type="button" class="storePick" data-product="'+html(p.id)+'"><span class="pickMedia '+p.group+
+    '"><img alt="" loading="lazy" src="'+html(path(p.img))+'"></span><span class="pickText"><span class="pickCategory">'+
+    html(categories[p.group])+'</span><strong>'+html(p.name)+'</strong><span>'+html(description)+'</span></span></button>';
+}
+function renderGuide(p) {
+  const collection=[...items.values()].filter(item=>item.group===p.group);
+  if(p.group==="bag" && p.packing?.length){
+    const target=p.capacity<22?28:16;
+    const alternative=collection.filter(item=>item.id!==p.id).sort((a,b)=>Math.abs(a.capacity-target)-Math.abs(b.capacity-target))[0];
+    el("departmentGuide").innerHTML='<div class="guideWrap bagGuide"><div><h2>Plan what you’ll carry</h2><p>Check the fit before you pick a capacity.</p><ul class="packingList">'+
+      p.packing.map(item=>'<li>'+html(item)+'</li>').join("")+'</ul></div><div><h3>'+(alternative.capacity>p.capacity?'Need more room?':'Prefer a smaller carry?')+'</h3>'+
+      pick(alternative,alternative.capacity+" L · "+alternative.design)+'</div></div>';
+    return;
+  }
+  const alternatives=p.group==="shoe"?collection.slice(0,3):collection.filter(item=>item.id!==p.id).slice(0,3);
+  const title=p.group==="shoe"?"From the original sneaker lineup":"Explore more "+categories[p.group].toLowerCase();
+  el("departmentGuide").innerHTML='<div class="guideWrap"><h2>'+html(title)+'</h2><div class="'+(p.group==="shoe"?"shoeEdit":"pickGrid")+'">'+
+    alternatives.map(item=>pick(item)).join("")+'</div></div>';
+}
+function renderCarousel(p,img) {
+  const names=el("taskNav"), track=el("sliderTrack");
+  const collection=[...items.values()].filter(item=>item.group===p.group);
+  if(lastCarouselGroup!==p.group) {
+    names.innerHTML=collection.map(item=>button(item.name,'class="menuItem" data-product="'+html(item.id)+'"')).join("");
+    track.innerHTML=collection.map(item=>'<div class="sliderItem addedSlide" aria-hidden="true" inert>'+
+      '<img class="sliderImg" src="'+html(path(item.img))+'" alt="'+html(item.name)+'" loading="lazy">'+
+      '<div class="sliderBg"></div><h1 class="sliderTitle">'+html(item.name)+'</h1><h2 class="sliderPrice">'+html(money(item.price))+
+      '</h2><a class="buyButton" href="#productDetailsSection">BUY NOW!</a></div>').join("");
+    track.style.transitionDuration="0s";
+    lastCarouselGroup=p.group;
+  }
+  const index=collection.findIndex(item=>item.id===p.id);
+  [...track.children].forEach((slide,position)=>{
+    const selected=position===index;
+    slide.inert=!selected;
+    slide.setAttribute("aria-hidden",String(!selected));
+    const heading=slide.querySelector(".sliderTitle"), image=slide.querySelector(".sliderImg");
+    heading.id=selected?"productTitle":"";
+    image.id=selected?"productImage":"";
+    if(selected) { image.src=img; image.loading="eager"; }
+    names.children[position].setAttribute("aria-pressed",String(selected));
+  });
+  track.style.transform="translateX("+(-index*100)+"%)";
+  if(track.style.transitionDuration) { track.getBoundingClientRect(); track.style.transitionDuration=""; }
+  const chosen=names.children[index];
+  if(chosen){
+    const name=chosen.getBoundingClientRect(), row=names.getBoundingClientRect();
+    if(name.left<row.left || name.right>row.right) names.scrollLeft+=name.left-row.left-12;
+  }
+}
 function renderProduct(state,p) {
   const variant=defaultVariant(p,state);
-  const names=el("taskNav"), left=names.scrollLeft;
-  names.innerHTML=[...items.values()].filter(item=>item.group===p.group).map(item=>button(item.name,
-    'data-product="'+html(item.id)+'" aria-pressed="'+(item.id===p.id)+'"')).join("");
-  names.scrollLeft=left;
-  const chosen=names.querySelector('[aria-pressed="true"]');
-  if(chosen&&chosen.getBoundingClientRect().right>names.getBoundingClientRect().right) names.scrollLeft+=chosen.getBoundingClientRect().left-names.getBoundingClientRect().left;
   const img=path(p.variants?.[state.nav.image] || p.variants?.[variant.color] || p.img);
-  if(lastProductId && lastProductId !== p.id && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    el("productImage").animate([{transform:"translateX(28px)",opacity:.4},{transform:"translateX(0)",opacity:1}],
-      {duration:240,easing:"cubic-bezier(.22,.72,.26,1)"});
-  }
-  lastProductId=p.id;
-  for(const id of ["productImage","detailImage"]) { el(id).src=img; el(id).alt=p.name; }
-  el("heroPrice").textContent=money(p.price);
-  el("productTitle").textContent=p.name;
+  renderCarousel(p,img);
+  el("detailImage").src=img;
+  el("detailImage").alt=p.name;
   el("detailTitle").textContent=p.name;
+  el("detailPrice").textContent=money(p.price);
   el("productDescription").textContent=p.take||[p.brand,p.design].filter(Boolean).join(" · ");
-  const rows=facts(p), featured=rows.filter(([key])=>key!=="Brand").slice(0,4);
-  el("productHighlights").innerHTML=featured.map(([key,value])=>"<div><strong>"+html(key)+"</strong><p>"+html(value)+"</p></div>").join("");
+  el("departmentGuide").dataset.department=p.group;
+  renderGuide(p);
+  const rows=facts(p);
+  const summary={laptop:["Processor","Memory","Storage","Battery capacity"],bag:["Capacity","Laptop fit","Best for","Material"],
+    shoe:["Brand","Size scale","Fit","Best for"],headphone:["Brand","Noise cancellation","Playback with ANC","Connectivity"],
+    monitor:["Brand","Resolution","Max refresh rate","Panel"]}[p.group];
+  const indexed=new Map(rows);
+  if(p.sizes?.length) indexed.set("Size scale",(p.sizeSystem||"")+" "+p.sizes[0]+"–"+p.sizes.at(-1));
+  const selected=summary.filter(key=>indexed.has(key));
+  const featured=[...selected,...rows.map(([key])=>key).filter(key=>!selected.includes(key))].slice(0,4).map(key=>[key,indexed.get(key)]);
+  el("productHighlights").innerHTML=featured.map(([key,value],index)=>'<div class="feature"><span class="featureGlyph" aria-hidden="true">'+
+    ["▣","↔","◇","▤"][index]+'</span><span class="featureTitle">'+html(key)+'</span><span class="featureDesc">'+html(value)+'</span></div>').join("");
   el("overview").innerHTML=specList(featured);
   el("facts").innerHTML=specList(rows);
   el("specAccordion").open=state.nav.open;
@@ -235,12 +287,14 @@ function scrollToAnchor(name,offset=0) {
   scrollTo({top:Math.max(0,target.getBoundingClientRect().top+scrollY+offset),behavior:"instant"});
   setTimeout(()=>{suppressScroll=false;},220);
 }
-async function navigate(route,department=s().nav.department,product=null,clear=false) {
-  const anchor=route==="browse"?"catalog":route==="compare"?"comparison":route==="product"?"product":"shop";
-  const nav={...initial().nav,route,department,product,previous:s().nav.product||s().nav.previous,anchor};
+async function navigate(route,department=s().nav.department,product=null,clear=false,{anchor:landing,stay=false}={}) {
+  const anchor=landing||(route==="browse"?"catalog":route==="compare"?"comparison":route==="product"?"product":"shop");
+  const nav={...initial().nav,route,department,product,previous:s().nav.product||s().nav.previous,
+    anchor:stay?s().nav.anchor:anchor,offset:stay?s().nav.offset:0};
   if(product) nav.image=defaultVariant(items.get(product),s()).color;
   const clean=clear?Object.fromEntries(Object.entries(initial()).filter(([key])=>key.startsWith("filter.")||["query","draft"].includes(key))):{};
   await sync.change({...clean,nav},product?"Product viewed":route==="compare"?"Comparison opened":"Department opened",{immediate:true});
+  if(stay) return;
   scrollToAnchor(anchor);
   focus(el(route==="product"?"productTitle":route==="compare"?"comparisonTitle":route==="browse"?"catalogTitle":"shop"));
 }
@@ -313,7 +367,7 @@ function nextProduct(direction) {
   if(!p) return;
   const group=[...items.values()].filter(item=>item.group===p.group);
   const next=group[group.findIndex(item=>item.id===p.id)+direction];
-  if(next) navigate("product",p.group,next.id);
+  if(next) navigate("product",p.group,next.id,false,{stay:true});
 }
 el("productHero").addEventListener("keydown",event=>{
   if(!["ArrowLeft","ArrowRight"].includes(event.key)) return;
@@ -379,10 +433,13 @@ document.addEventListener("click",async event=>{
   if(!target||target.disabled) return;
   const d=target.dataset, state=s(), p=current();
   if(d.close) el(d.close).close();
-  else if(d.department) await navigate("browse",d.department,null,true);
+  else if(d.department) {
+    const first=[...items.values()].find(item=>item.group===d.department);
+    if(first) await navigate("product",first.group,first.id,true,{anchor:"shop"});
+  }
   else if(d.product&&items.has(d.product)) {
     if(el("shortlistDialog").open) el("shortlistDialog").close();
-    await navigate("product",items.get(d.product).group,d.product);
+    await navigate("product",items.get(d.product).group,d.product,false,{stay:Boolean(target.closest("#taskNav"))});
   }
   else if(d.route) await navigate(d.route,d.route==="home"?null:state.nav.department,null,d.route==="home");
   else if(d.compare) await toggle("compare",d.compare,4);
@@ -395,6 +452,10 @@ document.addEventListener("click",async event=>{
   else if(d.conflict) {
     const c=sync.record.cloud?.conflicts?.find(row=>row.id===d.conflict);
     if(c){target.blur();await sync.change({[c.field]:d.choice==="local"?c.local_value:c.remote_value},"Conflict resolved",{immediate:true,resolve:c.id});}
+  }
+  else if(d.action==="store-picks") {
+    if(state.nav.route!=="home") await navigate("home",null,null,true);
+    el("storePicks").scrollIntoView();
   }
   else if(d.action==="sync") {manager();dialog("syncDialog");}
   else if(d.action==="cart") {renderCart();dialog("cartDialog");}
@@ -440,8 +501,10 @@ document.addEventListener("click",async event=>{
 });
 el("departments").innerHTML=Object.entries(categories).map(([id,name])=>button(name,'data-department="'+id+'"')).join("");
 const featured=["asus-zenbook-14-oled","aer-travel-pack-4-28l","1"].map(id=>items.get(id)).filter(Boolean);
-el("homePicks").innerHTML=featured.map(card).join("");
-el("homeArt").innerHTML='<img alt="" src="'+html(path(featured[0].img))+'">';
+const pickDescriptions=["A portable 14-inch laptop for work and study.","28 L of organized carry with room for a laptop.","An ankle-strap classic from our original sneaker lineup."];
+el("homePicks").innerHTML=featured.map((item,index)=>pick(item,pickDescriptions[index])).join("");
+el("homeArt").innerHTML=featured.map(item=>'<span class="introCutout '+item.group+'"><img alt="" src="'+html(path(item.img))+'"></span>').join("");
+mountShoppingChat({items,current,categories,money,facts});
 const linkProduct=new URLSearchParams(location.search).get("product");
 sync.init().then(()=>{
   if(!sync.offer&&s().nav.route==="home"&&items.has(linkProduct)) {

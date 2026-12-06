@@ -123,3 +123,25 @@ test("build exposes StateSync assets without the retired assistant route or bund
   expect((await request.get("/webmorph.js")).status()).toBe(404);
   expect((await request.get("/sw.js")).status()).toBe(200);
 });
+
+test("original storefront carousel and catalog chat work without changing the layout", async ({page}) => {
+  await page.goto("/");
+  await expect(page.locator(".storeIntro .introCutout")).toHaveCount(3);
+  await expect(page.locator("#homePicks .storePick")).toHaveCount(3);
+  await page.getByRole("button",{name:"Bags",exact:true}).first().click();
+  await expect(page.locator("#taskNav + #productHero + #productHighlights")).toBeVisible();
+  await expect(page.locator("#productHero")).toHaveCSS("clip-path",/polygon/);
+  await page.locator("#taskNav button").nth(1).click();
+  await expect(page.locator("#sliderTrack")).toHaveCSS("transform",/matrix\(1, 0, 0, 1, -[0-9.]+, 0\)/);
+  await expect(page.locator("#taskNav button").nth(1)).toHaveAttribute("aria-pressed","true");
+  const title=await page.locator("#productTitle").textContent();
+  await page.getByRole("button",{name:"Shopping chat",exact:true}).click();
+  await expect(page.locator("#shopChat")).toBeVisible();
+  await page.locator("#shopChatInput").fill("What is the price of the ASUS Zenbook 14 OLED?");
+  await page.locator("#shopChatInput").press("Enter");
+  await expect(page.locator("#shopChatLog")).toContainText("Demo price");
+  await expect(page.locator("#productTitle")).toHaveText(title);
+  await page.locator("#shopChatInput").press("Escape");
+  await expect(page.locator("#shopChatToggle")).toBeFocused();
+  await expect(page.locator("#laptopWorkflow, #layoutExplanation")).toHaveCount(0);
+});

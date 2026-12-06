@@ -6,6 +6,7 @@
   <meta name="description" content="Shop Switchyard and resume your shopping session across devices with StateSync.">
   <meta name="theme-color" content="#111111">
   <title>Switchyard | StateSync Shopping</title>
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -18,12 +19,16 @@
   </svg>
   <header id="shop" class="site-header">
     <div class="navTop">
-      <button class="wordmark" data-route="home" aria-label="Switchyard home">Switchyard<span>.</span></button>
+      <button class="shopHome" data-route="home" aria-label="Switchyard home">Switchyard</button>
       <form id="searchForm" class="search" role="search">
-        <input id="searchInput" type="search" aria-label="Search products" placeholder="Search products…" maxlength="160">
-        <button type="submit">Search</button>
+        <input id="searchInput" class="searchInput" type="search" aria-label="Search products" placeholder="Search products..." maxlength="160">
+        <button type="submit" class="searchSubmit" aria-label="Search"><img src="/img/search.png" width="20" height="20" alt=""></button>
       </form>
-      <div class="actions"><button id="syncToggle" data-action="sync" aria-haspopup="dialog">StateSync</button><button id="cartToggle" data-action="cart">Cart (0)</button></div>
+      <div class="header-links">
+        <button id="syncToggle" class="basketButton" data-action="sync" aria-haspopup="dialog">StateSync</button>
+        <button id="cartToggle" class="basketButton" data-action="cart">Cart (0)</button>
+        <button type="button" class="limitedOffer" data-action="store-picks">Store picks</button>
+      </div>
     </div>
     <nav id="departments" class="departmentNav" aria-label="Departments"></nav>
   </header>
@@ -37,12 +42,18 @@
 
   <main aria-busy="true">
     <section id="home">
-      <div class="hero"><div class="wrap hero-inner"><div>
-        <h1>Gear for work, travel, and everyday wear.</h1>
-        <p>Shop laptops, bags, shoes, headphones, and monitors.</p>
-        <button data-route="browse">Explore the store</button>
-      </div><div id="homeArt" aria-hidden="true"></div></div></div>
-      <div class="wrap catalog"><h2>Store picks</h2><div class="grid" id="homePicks"></div></div>
+      <section class="storeIntro" aria-labelledby="storeTitle">
+        <div class="storeIntroText">
+          <h1 id="storeTitle">Gear for work, travel, and everyday wear.</h1>
+          <p>Compare laptops by workload, see what fits in a bag, or find shoes by size and style.</p>
+          <a class="storeLink" href="#storePicks">Explore store picks</a>
+        </div>
+        <div class="introArt" id="homeArt" aria-hidden="true"></div>
+      </section>
+      <section class="storePicks" id="storePicks" aria-labelledby="picksTitle">
+        <h2 id="picksTitle">Store picks</h2>
+        <div class="pickGrid" id="homePicks"></div>
+      </section>
     </section>
 
     <section id="catalog" class="wrap catalog" aria-labelledby="catalogTitle" hidden>
@@ -63,25 +74,24 @@
       <p id="resultsCount" role="status"></p><div class="grid" id="results"></div><nav id="pages" class="actions" aria-label="Result pages"></nav>
     </section>
 
-    <section id="product" aria-labelledby="productTitle" hidden>
-      <div class="wrap actions product-nav"><button data-route="browse">Back to results</button><button id="productCompare" data-route="compare">Compare (0)</button></div>
-      <nav id="taskNav" aria-label="Product names"></nav>
+    <section id="product" aria-labelledby="detailTitle" hidden>
+      <div class="actions product-nav"><button data-route="browse">Back to results</button><button id="productCompare" data-route="compare">Compare (0)</button></div>
+      <nav id="taskNav" class="navBottom productNames" aria-label="Product names"></nav>
       <div class="slider" id="productHero" tabindex="0" aria-label="Product carousel">
-        <div class="sliderBg"></div><img id="productImage" class="sliderImg" alt="">
-        <p id="heroPrice" class="sliderPrice"></p><h1 id="productTitle" class="sliderTitle"></h1>
+        <div class="sliderWrapper" id="sliderTrack"></div>
       </div>
-      <div id="productHighlights" class="wrap features"></div>
-      <div class="product-body">
-        <div class="wrap product-grid">
+      <div id="productHighlights" class="features"></div>
+      <div class="product-body" id="productDetailsSection">
+        <div class="product-grid">
           <div><img id="detailImage" class="productImg" alt=""><div id="imageChoices" class="actions" aria-label="Product images"></div></div>
           <div class="productDetails">
-            <h2 id="detailTitle"></h2><p id="productDescription"></p>
+            <h2 id="detailTitle" class="productTitle"></h2><h3 id="detailPrice" class="productPrice"></h3><p id="productDescription" class="productDesc"></p>
             <div class="variants" id="variantFields">
               <label id="colorLabel">Color<select id="color"></select></label>
               <label id="sizeLabel">Size<select id="size"></select></label>
               <label>Quantity<input id="quantity" type="number" min="1" max="99" value="1"></label>
             </div>
-            <div class="actions"><button data-action="buy" class="primary">Buy now</button><button data-action="add-cart">Add to cart</button>
+            <div class="actions"><button data-action="buy" class="productButton">Buy now</button><button data-action="add-cart" class="basketButton">Add to cart</button>
               <button data-action="compare-current" id="compareCurrent">Add to comparison</button><button data-action="shortlist-current" id="shortlistCurrent">Save to shortlist</button></div>
             <div id="specs" tabindex="-1">
               <div class="actions" aria-label="Product information"><button data-tab="overview">Overview</button><button data-tab="specifications">Specifications</button></div>
@@ -91,6 +101,7 @@
           </div>
         </div>
       </div>
+      <section id="departmentGuide" class="departmentGuide" aria-label="More from this department"></section>
     </section>
 
     <section id="comparison" class="wrap catalog" hidden aria-labelledby="comparisonTitle">
@@ -131,7 +142,78 @@
     <label class="display-option"><input id="largeText" type="checkbox"> Larger text</label>
     <details id="inspector" hidden><summary>StateSync inspector</summary><pre id="inspectorData" tabindex="0"></pre></details>
   </dialog>
-  <footer><div class="wrap"><strong>Switchyard.</strong><span>Operational session recovery for the demo storefront.</span></div></footer>
+    <footer>
+        <div class="footerLeft">
+            <div class="footerMenu">
+                <h1 class="fMenuTitle">About Us</h1>
+                <ul class="fList">
+                    <li class="fListItem">Company</li>
+                    <li class="fListItem">Contact</li>
+                    <li class="fListItem">Careers</li>
+                    <li class="fListItem">Affiliates</li>
+                    <li class="fListItem">Stores</li>
+                </ul>
+            </div>
+            <div class="footerMenu">
+                <h1 class="fMenuTitle">Useful Links</h1>
+                <ul class="fList">
+                    <li class="fListItem">Support</li>
+                    <li class="fListItem">Refund</li>
+                    <li class="fListItem">FAQ</li>
+                    <li class="fListItem">Feedback</li>
+                    <li class="fListItem">Stories</li>
+                </ul>
+            </div>
+            <div class="footerMenu">
+                <h1 class="fMenuTitle">Departments</h1>
+                <ul class="fList">
+                    <li class="fListItem"><button type="button" class="footerDepartment" data-department="shoe">Shoes</button></li>
+                    <li class="fListItem"><button type="button" class="footerDepartment" data-department="laptop">Laptops</button></li>
+                    <li class="fListItem"><button type="button" class="footerDepartment" data-department="bag">Bags</button></li>
+                    <li class="fListItem"><button type="button" class="footerDepartment" data-department="headphone">Headphones</button></li>
+                    <li class="fListItem"><button type="button" class="footerDepartment" data-department="monitor">Monitors</button></li>
+                        </ul>
+            </div>
+        </div>
+        <div class="footerRight">
+            <div class="footerRightMenu">
+                <h1 class="fMenuTitle">Subscribe to our newsletter</h1>
+                <div class="fMail">
+                   <form action="https://formsubmit.co/mehultyagi10@gmail.com" method="POST">
+                    <input type="email" id="email" aria-label="Newsletter email address" name="email" placeholder="your@email.com" class="fInput">
+                    <button type="submit" class="fButton">Join!</button>
+                    </form>
+                </div>
+            </div>
+            <div class="footerRightMenu">
+                <h1 class="fMenuTitle">Follow Us</h1>
+                <div class="fIcons">
+                    <img src="./img/facebook.png" alt="" class="fIcon">
+                    <img src="./img/twitter.png" alt="" class="fIcon">
+                    <img src="./img/instagram.png" alt="" class="fIcon">
+                    <img src="./img/whatsapp.png" alt="" class="fIcon">
+                </div>
+            </div>
+        </div>
+    </footer>
+    <button type="button" id="shopChatToggle" aria-label="Shopping chat" aria-controls="shopChat" aria-expanded="false">
+        <span class="shopChatGlyph" aria-hidden="true"></span>
+    </button>
+    <section id="shopChat" aria-labelledby="shopChatTitle" hidden>
+        <header class="shopChatHeader">
+            <div><h2 id="shopChatTitle">Shopping chat</h2><span id="shopChatMode" hidden></span></div>
+            <button type="button" id="shopChatClose" aria-label="Close shopping chat">✕</button>
+        </header>
+        <div id="shopChatLog" role="log" aria-live="polite" aria-label="Conversation" tabindex="0"></div>
+        <form id="shopChatForm">
+            <label for="shopChatInput">What are you shopping for?</label>
+            <p id="shopChatStatus" role="status" hidden></p>
+            <div class="shopChatInputRow">
+                <input id="shopChatInput" maxlength="600" placeholder="Ask about a product, price, or specification" required>
+                <button type="submit">Send</button>
+            </div>
+        </form>
+    </section>
   <script type="module" src="/storefront.js"></script>
 </body>
 </html>
