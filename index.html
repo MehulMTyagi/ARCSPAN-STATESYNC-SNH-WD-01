@@ -18,6 +18,7 @@
     </filter></defs>
   </svg>
   <main id="accessScreen" class="access-screen" aria-labelledby="accessTitle">
+    <div class="access-layout">
     <section class="access-card">
       <div class="access-brand">Switchyard<span>.</span></div>
       <h1 id="accessTitle">Sign in to Switchyard</h1>
@@ -26,10 +27,19 @@
       <form id="authForm" class="auth" hidden>
         <label>Email <input name="email" type="email" autocomplete="username" required></label>
         <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
-        <div class="actions"><button type="submit" value="login" class="primary">Sign in</button><button type="submit" value="register">Create account</button></div>
+        <button type="submit" value="login" class="primary access-submit">Sign in <span aria-hidden="true">→</span></button>
+        <p class="access-register">New to Switchyard? <button type="submit" value="register">Create account</button></p>
       </form>
       <noscript>Enable JavaScript to sign in.</noscript>
     </section>
+    <div class="access-art" aria-hidden="true">
+      <div class="access-products">
+        <img class="access-laptop" src="/img/catalog/asus-zenbook-14-oled.webp" width="480" height="300" alt="">
+        <img class="access-bag" src="/img/catalog/aer-travel-pack-4-28l.webp" width="260" height="330" alt="">
+        <img class="access-shoe" src="/img/blazer.png" width="350" height="270" alt="">
+      </div>
+    </div>
+    </div>
   </main>
 
   <div id="storefront" hidden inert>
@@ -102,10 +112,10 @@
               <label id="sizeLabel">Size<select id="size"></select></label>
               <label>Quantity<input id="quantity" type="number" min="1" max="99" value="1"></label>
             </div>
-            <div class="actions"><button data-action="buy" class="productButton">Buy now</button><button data-action="add-cart" class="basketButton">Add to cart</button>
+            <div class="actions purchase-actions"><button data-action="buy" class="productButton">Buy now</button><button data-action="add-cart" class="basketButton">Add to cart</button>
               <button data-action="compare-current" id="compareCurrent">Add to comparison</button><button data-action="shortlist-current" id="shortlistCurrent">Save to shortlist</button></div>
             <div id="specs" tabindex="-1">
-              <div class="actions" aria-label="Product information"><button data-tab="overview">Overview</button><button data-tab="specifications">Specifications</button></div>
+              <div class="actions product-info-tabs" aria-label="Product information"><button data-tab="overview">Overview</button><button data-tab="specifications">Specifications</button></div>
               <div id="overview"></div><div id="specificationPanel" hidden><details id="specAccordion"><summary>Full specifications</summary><div id="facts"></div></details></div>
               <p id="source"></p>
             </div>
@@ -122,24 +132,24 @@
     </section>
   </main>
 
-  <dialog class="panel" id="cartDialog" aria-labelledby="cartTitle">
+  <dialog class="panel commerce-panel" id="cartDialog" aria-labelledby="cartTitle">
     <div class="section-bar"><h2 id="cartTitle">Your cart</h2><button data-close="cartDialog" aria-label="Close cart">Close</button></div>
-    <div id="cartItems"></div><div class="section-bar"><strong id="cartTotal"></strong><button id="checkoutStart" data-action="begin-checkout" class="primary">Start demo checkout</button></div>
+    <div id="cartItems"></div>
+    <div class="section-bar cart-footer"><strong id="cartTotal"></strong><button id="checkoutStart" data-action="begin-checkout" class="primary">Start demo checkout</button></div>
   </dialog>
-  <dialog class="panel" id="checkoutDialog" aria-describedby="checkoutDescription" aria-labelledby="checkoutTitle">
+  <dialog class="panel commerce-panel" id="checkoutDialog" aria-describedby="checkoutDescription" aria-labelledby="checkoutTitle">
     <div class="section-bar"><h2 id="checkoutTitle">Demo checkout</h2><button data-close="checkoutDialog" aria-label="Close checkout">Close</button></div>
     <p id="checkoutDescription">Simulated checkout. No payment or delivery takes place.</p>
     <div id="checkoutContent"></div>
   </dialog>
-  <dialog class="panel" id="shortlistDialog" aria-labelledby="shortlistTitle">
+  <dialog class="panel commerce-panel" id="shortlistDialog" aria-labelledby="shortlistTitle">
     <div class="section-bar"><h2 id="shortlistTitle">Your shortlist</h2><button data-close="shortlistDialog">Close</button></div>
     <div id="shortlistItems"></div>
   </dialog>
-  <dialog class="panel sync-panel" id="syncDialog" aria-labelledby="syncTitle">
+  <dialog class="panel commerce-panel sync-panel" id="syncDialog" aria-labelledby="syncTitle">
     <div class="section-bar"><h2 id="syncTitle">StateSync Manager</h2><button data-close="syncDialog">Close</button></div>
     <div class="sync-overview">
-      <p id="syncStatus" role="status"></p>
-      <p id="syncConnection"></p>
+      <div class="sync-health"><p id="syncStatus" role="status"></p><p id="syncConnection"></p></div>
       <dl id="syncMeta">
         <div><dt>Current device</dt><dd id="syncDevice"></dd></div>
         <div><dt>Current browser</dt><dd id="syncBrowser"></dd></div>

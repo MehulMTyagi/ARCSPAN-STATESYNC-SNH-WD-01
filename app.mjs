@@ -80,7 +80,7 @@ function renderCatalog(state) {
 function pick(p,description=p.take||p.design||p.brand) {
   return '<button type="button" class="storePick" data-product="'+html(p.id)+'"><span class="pickMedia '+p.group+
     '"><img alt="" loading="lazy" src="'+html(path(p.img))+'"></span><span class="pickText"><span class="pickCategory">'+
-    html(categories[p.group])+'</span><strong>'+html(p.name)+'</strong><span>'+html(description)+'</span></span></button>';
+    html(categories[p.group])+'</span><strong>'+html(p.name)+'</strong><span>'+html(description)+'</span></span><span class="pick-arrow" aria-hidden="true">↗</span></button>';
 }
 function renderGuide(p) {
   const collection=[...items.values()].filter(item=>item.group===p.group);
@@ -182,10 +182,14 @@ function renderCompare(state) {
 function renderCart() {
   const list=cartLines(s());
   el("cartToggle").textContent="Cart ("+list.reduce((sum,item)=>sum+item.quantity,0)+")";
-  if(!el("cartItems").contains(document.activeElement)) el("cartItems").innerHTML=list.map(({key,quantity,product,color,size})=>
-    '<div class="cart-row"><strong>'+html(product.name)+'</strong><p>'+html([product.colorLabels?.[color]||product.colors?.[color],size].filter(Boolean).join(" · "))+
-    '</p><div class="section-bar"><label>Quantity<input type="number" min="1" max="99" value="'+quantity+'" data-line="'+html(key)+'"></label><span>'+html(money(product.price*quantity))+'</span>'+
-    button("Remove",'data-remove="'+html(key)+'" aria-label="Remove '+html(product.name)+'"')+'</div></div>').join("")||"<p>Your cart is empty.</p>";
+  if(!el("cartItems").contains(document.activeElement)) el("cartItems").innerHTML=list.map(({key,quantity,product,color,size})=>{
+    const variant=[product.colorLabels?.[color]||product.colors?.[color],size&&[product.sizeSystem,size].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
+    return '<article class="cart-row"><div class="cart-image"><img alt="" src="'+html(path(product.variants?.[color]||product.img))+'"></div>'+
+      '<div class="cart-item"><h3>'+html(product.name)+'</h3>'+(variant?'<p>'+html(variant)+'</p>':'')+
+      '<div class="cart-item-controls"><label>Quantity<input type="number" min="1" max="99" value="'+quantity+'" data-line="'+html(key)+'"></label>'+
+      button("Remove",'data-remove="'+html(key)+'" aria-label="Remove '+html(product.name)+'"')+'</div></div>'+
+      '<strong class="cart-line-total">'+html(money(product.price*quantity))+'</strong></article>';
+  }).join("")||'<p class="empty-cart">Your cart is empty.</p>';
   el("cartTotal").textContent="Demo total "+money(list.reduce((sum,line)=>sum+line.product.price*line.quantity,0));
   el("checkoutStart").disabled=!list.length&&!s().checkout;
   el("checkoutStart").textContent=s().checkout?"Resume demo checkout":"Start demo checkout";
@@ -247,8 +251,10 @@ function manager() {
   el("connection").textContent="Offline. You are browsing the cached demo catalog.";
   const recovery=latestRecovery(), history=historyRows(), devices=cloud?.devices||[];
   el("syncToggle").setAttribute("aria-label","StateSync. "+label);
-  el("syncIndicator").dataset.state=!navigator.onLine?"offline":label==="Synchronized"?"ready":
+  const tone=!navigator.onLine?"offline":label==="Synchronized"?"ready":
     label==="Synchronization failed"||label==="Conflict detected"?"attention":"pending";
+  el("syncIndicator").dataset.state=tone;
+  el("syncStatus").dataset.state=tone;
   setText("syncStatus",label);
   setText("syncConnection",navigator.onLine?"Online":"Offline");
   setText("syncDevice",info.platform+" · This device");
