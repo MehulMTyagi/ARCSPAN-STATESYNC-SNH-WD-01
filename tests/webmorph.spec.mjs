@@ -240,16 +240,16 @@ test("key details stay directly between the carousel and purchase section in eve
 });
 
 test("choose and keep exactly the named or manually selected comparison laptops", async ({page}) => {
-  await search(page, "Compare X1 Carbon and E16");
+  await search(page, "Compare Alienware and Victus");
   const picker = page.locator("[data-comparison-slot]");
   const columns = page.locator("#tech-compare thead th:not(:first-child)");
   await expect(columns).toHaveCount(2);
-  await expect(columns.first()).toContainText("X1 Carbon");
-  await expect(columns.nth(1)).toContainText("E16");
+  await expect(columns.first()).toContainText("Alienware");
+  await expect(columns.nth(1)).toContainText("Victus");
   await picker.nth(1).selectOption("legion-5-16irx9");
   await expect(columns.nth(1)).toContainText("Legion 5");
   await page.locator("#taskNav [data-slide-index]").first().click();
-  await expect(columns.first()).toContainText("X1 Carbon");
+  await expect(columns.first()).toContainText("Alienware");
   await expect(columns.nth(1)).toContainText("Legion 5");
   await picker.nth(0).selectOption("");
   await expect(page.locator("#tech-compare")).toHaveCount(0);

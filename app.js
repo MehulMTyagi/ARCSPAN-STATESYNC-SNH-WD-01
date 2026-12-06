@@ -2,10 +2,12 @@
 
 function detect(text) {
   const normalized = text.toLowerCase();
-  const laptop = /\b(laptops?|computers?|notebooks?|thinkpads?|coding|gaming|programming|software development|ssd|ram|ryzen|core i[57])\b/.test(normalized);
+  const laptop = /\b(laptops?|computers?|notebooks?|thinkpads?|victus|alienware|zenbook|tuf|loq|legion|asus|hp|dell|lenovo|coding|gaming|programming|software development|ssd|ram|ryzen|core i[57])\b/.test(normalized);
   const bag = /\b(bags?|backpacks?|rucksacks?|carryalls?|totes?|duffels?|luggage|compartments?)\b/.test(normalized);
   const shoe = /\b(shoes?|sneakers?|trainers?|footwear|altra|nike|size\s*(?:(?:us|uk)\s*)?\d+)\b/.test(normalized);
-  const product = allProducts.find((item) => normalized.includes(item.name.toLowerCase()));
+  const namedMatches = namedLaptops(normalized);
+  const product = allProducts.find(item => normalized.includes(item.name.toLowerCase())) ||
+    (namedMatches.length === 1 ? products.laptop.find(item => item.id === namedMatches[0]) : undefined);
   let choices = categoryKeys.filter((category, index) => [laptop, bag, shoe][index]);
   const laptopCarrier = /\blaptop\s+(bag|backpack|sleeve)\b|\b(bag|backpack|sleeve)\b[^!?]*\b(?:for|fits?|holds?|carry)\b[^!?]*\blaptop\b/.test(normalized);
   if (bag && laptopCarrier && !/\b(coding|gaming|ssd|ram)\b/.test(normalized)) choices = choices.filter((category) => category !== "laptop");
@@ -16,9 +18,9 @@ function detect(text) {
   const ssd = normalized.match(/\b(1\s*tb|512\s*gb)\s*(?:ssd|storage)\b|\b(1\s*tb)\b/);
   const capacity = normalized.match(/\b(18|24|32)\s*(?:l\b|lit[er]+s?\b)/);
   const color = normalized.match(/\b(black|white|navy|blue|grey|gray|green|olive|sand|brown|cream|beige|taupe|silver|pink|red|orange|coral|yellow|teal|lime|charcoal|seafoam|sage)\b/);
-  const brand = normalized.match(/\b(altra|nike|jordan)\b/);
+  const brand = normalized.match(/\b(altra|nike|jordan|hp|asus|alienware|dell|lenovo)\b/);
   const comparison = /\b(compare|comparison|side[- ]by[- ]side)\b/.test(normalized);
-  const comparisonIds = comparison ? namedLaptops(normalized) : [];
+  const comparisonIds = comparison ? namedMatches : [];
   if (comparisonIds.length && !choices.length) choices = ["laptop"];
   const light = /\b(lightweight|ultralight|lighter|lightest|easy to carry|low weight)\b/.test(normalized);
   const portability = light || /\b(portable|travel(?:ling|ing)?|commut(?:e|ing)|flights?|back and forth|on the go)\b/.test(normalized);
@@ -46,7 +48,8 @@ function detect(text) {
     size: size?.[1] ? String(Number(size[1]) + (/\buk\b/.test(size[0]) ? 1 : 0)) : "", ram: ram?.[1] || "", ssd: ssd ? (ssd[0].includes("tb") ? "1024" : "512") : "",
     capacity: capacity?.[1] || "",
     color: color ? (color[1] === "gray" ? "Grey" : color[1][0].toUpperCase() + color[1].slice(1)) : "",
-    brand: brand ? brand[1][0].toUpperCase() + brand[1].slice(1) : "",
+    brand: brand && !(comparison && comparisonIds.length) ?
+      ({ hp:"HP", asus:"ASUS", dell:"Alienware" }[brand[1]] || brand[1][0].toUpperCase() + brand[1].slice(1)) : "",
     laptopUse: gaming ? "Gaming & creative" : study && !coding ? "Study & everyday" : coding || /\bwork\b/.test(normalized) ? "Coding & work" : "",
     bagUse: /\b(travel|weekend|carry.on|trip)\b/.test(normalized) ? "Travel" : /\b(commute|everyday|work|school)\b/.test(normalized) ? "Everyday" : "",
     shoeUse: /\b(trail|hiking)\b/.test(normalized) ? "Trail" : /\broad\b/.test(normalized) ? "Road" :
@@ -81,7 +84,7 @@ let touchStart;
 
 function namedLaptops(query) {
   const matches = products.laptop.map(product => {
-    const model = product.name.match(/\b(?:[a-z]\d{2}[a-z]?|x1 carbon|loq(?: 15irx9)?|legion 5)\b/i)?.[0];
+    const model = product.name.match(/\b(?:[a-z]\d{2}[a-z]?|victus|alienware|zenbook|tuf|loq(?: 15irx9)?|legion 5)\b/i)?.[0];
     const fullName = query.indexOf(product.name.toLowerCase());
     const position = fullName < 0 && model ? query.search(new RegExp("\\b" + model + "\\b", "i")) : fullName;
     return { id:product.id, position };
@@ -427,7 +430,7 @@ function pickCard(category, p, description) {
 function renderHome() {
   /** @type {Array<[string,CatalogItem,string]>} */
   const picks = [
-    ["laptop", manufacturerCatalog.laptop.find((p) => p.id === "thinkpad-t14s-gen-5"), "A portable 14-inch laptop for work and study."],
+    ["laptop", manufacturerCatalog.laptop.find((p) => p.id === "asus-zenbook-14-oled"), "A portable 14-inch laptop for work and study."],
     ["bag", manufacturerCatalog.bag.find((p) => p.id === "aer-travel-pack-4-28l"), "28 L of organized carry with room for a laptop."],
     ["shoe", originalProducts[0], "An ankle-strap classic from our original sneaker lineup."]
   ];
