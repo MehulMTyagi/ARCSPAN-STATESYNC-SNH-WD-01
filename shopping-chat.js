@@ -165,7 +165,7 @@ function respondLocally(text) {
     });
     return;
   }
-  if (plan.categories.length === 1) {
+  if (plan.categories.length === 1 || plan.intent.compound) {
     applyChatPlan(plan);
   } else if (plan.categories.length > 1) {
     addChatMessage("Which department should I open first?", {
@@ -191,7 +191,7 @@ function focusProductDetails(product, fields) {
   department(category, { detailFields:fields, laptopMode:laptopLayout() === "quick" ? "browse" : null }, product.id, view.category === category);
 }
 function handleAIReply(result, message = "") {
-  if (!result || typeof result.reply !== "string" || !["answer", "shop", "clarify", "undo", "home", "layout"].includes(result.action)) {
+  if (!result || typeof result.reply !== "string" || result.reply.length > 700 || !["answer", "shop", "clarify", "undo", "home", "layout"].includes(result.action)) {
     throw new Error("Invalid AI shopping reply");
   }
   if (result.action === "shop" && result.confidence === "uncertain") {
@@ -204,16 +204,35 @@ function handleAIReply(result, message = "") {
   if (result.action === "shop") {
     const category = result.category;
     if (!categoryKeys.includes(category)) throw new Error("Unknown shopping category");
+    if (!WebMorph.validAssistantFilters(result.filters) ||
+        ["html","javascript","css","schema","layout"].some(key => Object.hasOwn(result, key))) {
+      throw new Error("Invalid shopping plan");
+    }
+    if (parsed.choices.length > 1 && !parsed.compound) {
+      addChatMessage("Which department should I open first?", {
+        actions:parsed.choices.map(choice => ({ label:categoryNames[choice], run:() => applyChatPlan(planShoppingGoal(message), choice) }))
+      });
+      return;
+    }
     const f = result.filters || {};
-    const hints = WebMorph.validateHints(result.components);
+    const hinted = WebMorph.validateHints(result.components);
+    if (result.components !== undefined && (!Array.isArray(result.components) || result.components.some(id => !hinted.includes(id)))) {
+      throw new Error("Unregistered component hint");
+    }
+    const hints = hinted.filter(id => id !== "bundle" || parsed.compound);
     const signals = [...new Set([...hints, ...parsed.signals])];
     const selected = products[category].find((product) => product.id === result.productId);
     const laptopMode = category === "laptop" && parsed.laptopMode && (!result.mode || result.mode === "browse") ? parsed.laptopMode : laptopModes.includes(result.mode) ? result.mode : null;
     department(category, {
-      signals, hints, detailFields:fields, comparisonIds:parsed.comparisonIds, comparisonGoal:parsed.comparisonGoal, comparison:parsed.comparison, budget: f.budget, ram: f.ram, ssd: f.ssd, capacity: f.capacity, sleeve: f.sleeve,
+      signals, hints, source:"assistant", categories:parsed.compound ? parsed.choices : [],
+      expertise:parsed.expertise || (["beginner","expert"].includes(result.expertise) ? result.expertise : null),
+      deadline:parsed.deadline || (["today","this week","flexible"].includes(result.deadline) ? result.deadline : null),
+      flexible:parsed.flexible, detailFields:fields, comparisonIds:parsed.comparisonIds, comparisonGoal:parsed.comparisonGoal,
+      comparison:parsed.comparison, budget:parsed.budget || f.budget, ram:parsed.ram || f.ram, ssd:parsed.ssd || f.ssd,
+      capacity:parsed.capacity || f.capacity, sleeve:parsed.sleeve || f.sleeve,
       size: f.size, sizeSystem: f.sizeSystem, color: f.color, brand: f.brand, laptopMode, rank: result.rank,
-      laptopUse: f.use || parsed.laptopUse, bagUse: f.use || parsed.bagUse, shoeUse: f.use || parsed.shoeUse, quick: result.quick === true,
-      readable: typeof result.readable === "boolean" ? result.readable : undefined
+      laptopUse: f.use || parsed.laptopUse, bagUse: f.use || parsed.bagUse, shoeUse: f.use || parsed.shoeUse, quick: !parsed.flexible && (parsed.quick || result.quick === true),
+      readable: parsed.readable ?? (typeof result.readable === "boolean" ? result.readable : undefined)
     }, selected?.id, view.category === category && (result.preserveFilters === true || (view.laptopMode === "compare" && laptopMode === "compare" && !parsed.comparisonIds.length && Boolean(parsed.comparisonGoal))));
     announceChatLayout(category, result.reply);
   } else if (result.action === "layout") {
@@ -227,6 +246,10 @@ function handleAIReply(result, message = "") {
     window.scrollTo({ top: 0, behavior: "instant" });
     addChatMessage("Back on the Switchyard landing page.");
   } else if (result.action === "clarify") {
+    if (parsed.compound) {
+      applyChatPlan(planShoppingGoal(message));
+      return;
+    }
     const choices = Array.isArray(result.choices) ? [...new Set(result.choices)].filter((value) => categoryKeys.includes(value)) : [];
     addChatMessage(result.reply, {
       actions: choices.map((category) => ({
@@ -278,8 +301,25 @@ async function submitChat(raw) {
       addChatMessage("Your browsing goal changed while I was checking. Send the request again to apply it to this view.");
       return;
     }
-    handleAIReply(result, text);
-    mode.textContent = "AI shopping assistant";
+    const applyReply = () => {
+      if (view !== initialView) {
+        addChatMessage("Your shopping goal changed. Send the request again to apply it to this view.");
+        return;
+      }
+      try {
+        handleAIReply(result, text);
+        mode.textContent = "AI shopping assistant";
+      } catch {
+        mode.textContent = "Local catalog mode";
+        addChatMessage("The assistant returned an unusable plan. I’ll use the local catalog.", { record:false });
+        respondLocally(text);
+      }
+    };
+    if (["shop","layout","answer"].includes(result?.action) &&
+        ($("dialog[open]") || document.activeElement?.closest("#laptopResults :is(input,select,textarea)"))) {
+      addChatMessage("Your update is ready. Apply it when you finish what you’re editing.",
+        { record:false, actions:[{ label:"Apply shopping update", run:applyReply }] });
+    } else applyReply();
   } catch {
     mode.textContent = "Local catalog mode";
     addChatMessage("AI is unavailable right now. I’ll use the local catalog for this request.", { record: false });

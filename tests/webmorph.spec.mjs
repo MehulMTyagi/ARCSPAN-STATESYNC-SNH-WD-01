@@ -429,3 +429,80 @@ test("in-context feedback immediately moves a panel and its navigation link firs
   expect((await panels(page))[0]).toBe("work");
   await expect(page.locator("#shoppingSections a").first()).toHaveAttribute("href","#panel-work");
 });
+
+test("compound goals retain both departments and expose a validated layout explanation", async ({page}) => {
+  await page.goto("/?demo=1");
+  await search(page, "Expert shopping for a laptop and a bag for flights, weight versus battery under 100k");
+  await expect(page.locator("#shoppingChoices")).toBeHidden();
+  await expect(page.locator("#panel-bundle")).toContainText("Bags");
+  await expect(page.locator("#panel-tradeoffs meter")).not.toHaveCount(0);
+  const schema = () => page.locator("#layoutSchema").evaluate(el => JSON.parse(el.textContent));
+  expect((await schema()).intent.categories).toEqual(["laptop","bag"]);
+  expect((await schema()).intent.expertise).toBe("expert");
+  expect((await schema()).columns).toBe(2);
+  await page.locator("#panel-bundle").getByRole("button", {name:"Browse bags"}).click();
+  await expect(page.locator("body")).toHaveAttribute("data-department", "bag");
+  await expect(page.locator("#panel-bundle")).toContainText("Laptops");
+  await page.getByText("Why this layout?", {exact:true}).click();
+  await expect(page.locator("#layoutExplanationText")).toContainText("Removed");
+});
+
+test("expertise and urgency recompose the layout and protect an in-progress input on resize", async ({page}) => {
+  await search(page, "I am a beginner buying a laptop");
+  await page.getByRole("button", {name:"Stay within a budget"}).click();
+  const budget = page.locator("#quickBudgetInput");
+  await budget.fill("71234");
+  await page.setViewportSize({width:390,height:844});
+  await expect(budget).toBeFocused();
+  await expect(budget).toHaveValue("71234");
+  await page.locator(".searchInput").focus();
+  await expect(budget).toHaveValue("71234");
+  await page.locator("#quickBudget").getByRole("button", {name:"Apply budget"}).click();
+
+  await search(page, "make it urgent and keep my budget for delivery today");
+  await expect(page.locator("#panel-quick")).toBeVisible();
+  await expect(page.locator(".slider")).toBeHidden();
+  await expect(page.locator("#panel-delivery")).toHaveCount(1);
+  await search(page, "no rush, keep my budget and show technical specs");
+  await expect(page.locator("#panel-specs")).toBeVisible();
+  await expect(page.locator("#panel-guide")).toHaveCount(0);
+  await expect(page.locator(".slider")).toBeVisible();
+  await expect(page.locator("body")).toHaveAttribute("data-density", "compact");
+});
+
+test("malformed provider output falls back to a validated local composition", async ({page}) => {
+  await page.route("**/api/chat", route => route.fulfill({json:{ action:"shop", category:"laptop", mode:"work",
+    reply:"A suggestion", components:["work","unknown"], filters:{ budget:9999999 }, html:"<b>untrusted</b>" }}));
+  await page.locator("#shopChatToggle").click();
+  await page.locator("#shopChatInput").fill("gaming laptop");
+  await page.locator("#shopChatInput").press("Enter");
+  await expect(page.locator("#shopChatMode")).toHaveText("Local catalog mode");
+  await expect(page.locator("#panel-gaming")).toBeVisible();
+  await expect(page.locator("#panel-work")).toHaveCount(0);
+});
+
+test("AI shopping changes wait while the shopper edits a budget", async ({page}) => {
+  await search(page, "laptops under 90k");
+  let finish;
+  const held = new Promise(resolve => { finish = resolve; });
+  await page.route("**/api/chat", async route => {
+    await held;
+    await route.fulfill({json:{action:"shop",category:"laptop",mode:"gaming",components:["gaming"],
+      reply:"Gaming options.",filters:{use:"Gaming & creative"}}});
+  });
+  await page.locator("#shopChatToggle").click();
+  await page.locator("#shopChatInput").fill("Find gaming laptops");
+  await page.locator("#shopChatInput").press("Enter");
+  const budget = page.locator("#quickBudgetInput");
+  await budget.fill("76666");
+  finish();
+  const apply = page.getByRole("button", {name:"Apply shopping update"});
+  await expect(apply).toBeVisible();
+  await expect(budget).toBeFocused();
+  await expect(budget).toHaveValue("76666");
+  await expect(page.locator("#panel-gaming")).toHaveCount(0);
+  await apply.click();
+  await expect(page.locator("#panel-gaming")).toBeVisible();
+  await search(page, "laptops under 90k");
+  await expect(page.locator("#quickBudgetInput")).toHaveValue("76666");
+});

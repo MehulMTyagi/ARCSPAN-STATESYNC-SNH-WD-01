@@ -8,7 +8,7 @@ test("measure two paths to the same two prices and RAM values", async ({page}, t
     document.addEventListener("click", () => window.walkthroughClicks++, true);
   });
   for (const path of ["catalog","adaptive","adaptive","catalog","catalog","adaptive"]) {
-    await page.goto("/");
+    await page.goto("/?demo=1");
     await expect(page.locator("#homePicks button")).toHaveCount(3);
     const start = performance.now();
     if (path === "catalog") {
@@ -30,7 +30,12 @@ test("measure two paths to the same two prices and RAM values", async ({page}, t
     const ms = Math.round(performance.now() - start);
     const clicks = await page.evaluate(() => window.walkthroughClicks);
     expect(clicks).toBe(path === "catalog" ? 3 : 1);
-    samples[path].push({ms,clicks});
+    const {transformationMs, components} = await page.locator("#layoutMeasurements").evaluate(el => ({
+      transformationMs:Number(el.dataset.transformationMs), components:Number(el.dataset.components)
+    }));
+    expect(transformationMs).toBeGreaterThanOrEqual(0);
+    expect(components).toBeGreaterThan(0);
+    samples[path].push({ms,clicks,transformationMs,components});
   }
   console.log("BENCHMARK " + JSON.stringify(samples));
   await testInfo.attach("walkthrough.json",{body:JSON.stringify(samples,null,2),contentType:"application/json"});

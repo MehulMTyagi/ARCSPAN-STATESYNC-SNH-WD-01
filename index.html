@@ -56,6 +56,19 @@
         <p id="shoppingStatus" role="status"></p>
         <div id="shoppingChoices" class="shopControls" hidden></div>
     </div>
+    <details id="layoutExplanation" hidden>
+        <summary>Why this layout?</summary>
+        <p id="layoutExplanationText"></p>
+        <details id="layoutDebug" hidden>
+            <summary>Developer demonstration</summary>
+            <div class="shopControls">
+                <button type="button" id="startLayoutRun">Start measuring this workflow</button>
+                <button type="button" id="finishLayoutRun" disabled>Mark task complete</button>
+            </div>
+            <p id="layoutMeasurements"></p>
+            <pre id="layoutSchema" tabindex="0" aria-label="Active intent and UI schema"></pre>
+        </details>
+    </details>
     <section id="orderRecommendations" aria-labelledby="orderPicksTitle" hidden>
         <div class="orderPicksHeader">
             <h2 id="orderPicksTitle" tabindex="-1">Pairs well with your order</h2>

@@ -1,3 +1,59 @@
+# Switchyard WebMorph runtime composition audit
+
+## Baseline at commit 44d2030
+
+| Area | Finding | File evidence |
+| --- | --- | --- |
+| Intent detection | Storefront search used a local pattern parser. Chat already used Gemini structured output and a local fallback. The parser returned a single preferred laptop mode alongside several task signals. It did not capture expertise, a delivery target or a cross-department composition. | `app.js` detect and planShoppingGoal. `api/chat.mjs` decision schema. `shopping-chat.js` handleAIReply and respondLocally. |
+| Product selection | Department and product filters constrained the catalog independently of the workspace. Multiple departments triggered a chooser. | `app.js` department, matchingProducts and search submit. |
+| Layout and composition | A scored, validated list genuinely combined registered panels within one department. The rest of the storefront still depended on laptop modes and the leading panel for key placement and visibility. There was no single schema for regions, panel widths, navigation, controls and step sequences. | `webmorph.js` compose and validPlan. `workspace.js` planForView and renderWorkspace. `app.js` arrangeShoppingLayout and rebuild. |
+| State and feedback | The cart, product and variant selections, per-section feedback, locks and undo were already present. Layout updates could replace controls while someone was using them. | `workspace.js` snapshot, applySnapshot and cart handlers. `app.js` renderCurrent and responsive listener. |
+| Explanation and measurement | A lead-section status explained some signals. The controlled benchmark measured clicks and elapsed task time. It did not record layout update cost or the number of displayed sections. | `workspace.js` renderWorkspace. `tests/benchmark.spec.mjs`. |
+
+## Implementation
+
+| File | Change |
+| --- | --- |
+| `webmorph.js` | Normalizes category sets, compound objectives, urgency, deadline, expertise, accessibility and bounded catalog constraints. The registry has 24 entries with relevance signals, trusted actions and placement or data requirements where applicable. The schema adds region visibility, panel spans, density, ordered navigation, available controls and guided step sequences. The validator checks the complete result against its canonical locally composed form. |
+| `app.js` | Resolves explicit multi-department requests without a forced chooser. Ambiguous alternatives still ask which department to open. Rebuild consumes the validated schema for the workflow, navigation, product sections and density while keeping existing catalog filtering and sort behavior. |
+| `workspace.js` | Renders cross-department setup cards, product recommendations, a beginner questionnaire, spending-limit controls, technical breakdowns, weight and battery meters, and a delivery planning sequence. Reuses the comparison matrices, checkouts and steppers. Preserves budget drafts and workflow steps, defers passive device-context changes during panel interaction, and records composition explanations and measurements. |
+| `shopping-chat.js`, `api/chat.mjs` | Extends the existing provider contract for expertise and timing, bounds assistant-supplied filters, and falls back when responses contain invalid action data. If a reply arrives while the shopper edits a control or uses a dialog, it offers an explicit action to apply the change. The assistant does not supply executable content or layout markup. |
+| `index.html`, `style.css` | Adds a collapsible explanation, opt-in developer view, and schema-controlled panel widths using the storefront's existing colors and type. The carousel, key-detail strip and purchase section retain their established relative order. |
+| `package.json`, `playwright.config.mjs`, `eslint.config.mjs`, `tests/` | Adds engine tests, an API request integration test, browser regressions, and measured composition latency and section count to the existing benchmark. Separates Node tests from Playwright discovery. |
+
+### How it works
+
+Search or chat supplies shopping signals and constraints. The browser combines these with device context, recent component usage, selected products, cart count and explicit feedback. The registry supplies the only allowed component IDs and actions. The composer selects eligible components, ranks them and assigns visibility, order and span. The renderer uses the same schema to arrange sections and build navigation. Existing transitions animate the change and respect reduced motion.
+
+An explicit laptop-and-bag request introduces a setup panel that carries the relevant departments through navigation. A laptop goal can combine a technical breakdown, travel shortlist, spending limit and weight/battery chart in one view. The set of open panels and their widths respond to available space. The existing normal browse and undo controls remain available.
+
+### Measurements and scope
+
+Add `?demo=1` to the storefront URL, then open **Why this layout?** and **Developer demonstration**. The developer view shows the normalized intent, device context and active schema. Its timer records clicks, elapsed time, and the final displayed-section count for a manually completed standard or adaptive run. The update timer measures synchronous browser work through applying the layout. Animation duration, network time and human evaluation are separate.
+
+The automated benchmark uses the same two model prices and RAM values in both paths. It runs three times per path in desktop Chrome. Setup and browser loading are outside the task timer. Input is filled programmatically.
+
+| Path | Clicks | Median task time | Median synchronous layout update | Displayed sections at finish |
+| --- | ---: | ---: | ---: | ---: |
+| Standard catalog | 3 | 257 ms | 9.8 ms | 5 |
+| Adaptive comparison | 1 | 140 ms | 7.0 ms | 7 |
+
+Latest local run: ESLint, JavaScript type checking, and the production asset build passed. Node reported 5 passing engine and API integration tests. Playwright reported 31 passing browser cases in 25.3 seconds. The focused tests cover compound departments, an expertise and urgency change, a mobile resize with an active draft, and a provider reply held while editing.
+
+These are local automation samples. They do not establish a human task-speed advantage. The local suite covers search and chat, desktop and narrow-screen composition, urgency, accessibility and reduced motion, keyboard focus, drafts, checkout and cart persistence, invalid model replies, provider unavailability and the existing comparisons.
+
+### Limits
+
+- The catalog contains demo prices and manufacturer specifications. Delivery planning records a shopper's target and identifies the stock, dispatch and transit information a carrier would need. It does not estimate delivery dates. Checkout remains simulated.
+- Cross-department shopping composes a shared setup workspace. An entered budget applies to the active department. It does not optimize a combined cart total.
+- Learning and the cart are browser-local. Budget drafts and step positions last for the session.
+- Semantic interpretation is bounded by the registered vocabulary and local fallback. Browser tests control provider replies. They do not measure real model accuracy or validate non-Chromium browser behavior or screen-reader output.
+
+## Previous audit and release evidence
+
+The section below describes the earlier release and its own verification runs.
+
+
 # Switchyard engineering audit
 
 ## Initial review of 70b72ae
