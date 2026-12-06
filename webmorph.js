@@ -4,7 +4,7 @@
  * @typedef {{id:string, title:string, department:string, signals:string[], actions:string[], priority:number}} Component
  * @typedef {{id:string, score:number, expanded:boolean, actions:string[]}} Panel
  * @typedef {{objective:string, signals:string[], urgent:boolean, budget:number|null, constraints:Record<string, unknown>, readable:boolean}} ShoppingIntent
- * @typedef {{department:string, compact:boolean, feedback:Record<string,number>, history:Record<string,number>, hints:string[], hasProducts:boolean}} LayoutContext
+ * @typedef {{department:string, compact:boolean, feedback:Record<string,number>, history:Record<string,number>, hints:string[], hasProducts:boolean, preferredPanel?:string}} LayoutContext
  */
 const WebMorph = (() => {
   /** @type {Component[]} */
@@ -15,6 +15,11 @@ const WebMorph = (() => {
     { id:"compare", title:"Compare specs", department:"laptop", signals:["compare"], actions:["product"], priority:75 },
     { id:"quick", title:"Quick checkout", department:"laptop", signals:["quick"], actions:["budget","checkout"], priority:80 },
     { id:"budget", title:"Budget matches", department:"laptop", signals:["budget"], actions:["budget","product"], priority:45 },
+    { id:"shortlist", title:"Recently viewed laptops", department:"laptop", signals:["shortlist"], actions:["compare"], priority:70 },
+    { id:"bagTravel", title:"Pack for a trip", department:"bag", signals:["bagTravel"], actions:["choose","dimensions","review"], priority:78 },
+    { id:"bagCommute", title:"Check your daily carry", department:"bag", signals:["bagCommute"], actions:["sleeve","organization","review"], priority:78 },
+    { id:"shoeTrail", title:"Choose trail shoes", department:"shoe", signals:["shoeTrail"], actions:["terrain","fit","review"], priority:78 },
+    { id:"shoeEveryday", title:"Find your everyday fit", department:"shoe", signals:["shoeEveryday"], actions:["fit","style","review"], priority:78 },
     { id:"packing", title:"Packing list", department:"bag", signals:["packing","portable"], actions:["packing"], priority:50 },
     { id:"fit", title:"Fit & sizes", department:"shoe", signals:["fit"], actions:["variants"], priority:50 }
   ];
@@ -37,7 +42,7 @@ const WebMorph = (() => {
       const vote = Math.max(-1, Math.min(1, Number(context.feedback[component.id]) || 0));
       const visits = Math.min(5, Math.max(0, Number(context.history[component.id]) || 0));
       const score = component.priority + (component.id === intent.objective ? 14 : 0) +
-        (intent.urgent && component.id === "quick" ? 32 : 0) + vote * 24 + visits * 2 + (hints.includes(component.id) ? 6 : 0);
+        (intent.urgent && component.id === "quick" ? 32 : 0) + (context.preferredPanel === component.id ? 1000 : 0) + vote * 24 + visits * 2 + (hints.includes(component.id) ? 6 : 0);
       return { id: component.id, score, expanded:true, actions:component.actions.slice() };
     }).sort((first, second) => second.score - first.score);
     const openCount = context.compact || intent.readable || intent.urgent ? 1 : 3;

@@ -33,8 +33,12 @@ function detect(text) {
     : /\b(normal text|default text|smaller text|text smaller)\b/.test(normalized) ? false : undefined;
   return {
     choices, product, quick, readable, detailFields,
-    comparisonIds,
-    signals: [coding && "work", gaming && "gaming", portability && "portable", comparison && "compare", quick && "quick", budget && "budget", (bag && (capacity || /pack|carry|fits?|sleeve/.test(normalized))) && "packing", (size || color || /\bfit\b/.test(normalized)) && "fit"].filter(Boolean),
+    comparisonIds, comparisonGoal: comparison ? (portability ? "travel" : gaming ? "gaming" : coding ? "work" : undefined) : undefined,
+    signals: [coding && "work", gaming && "gaming", portability && "portable", comparison && "compare", quick && "quick", budget && "budget", (bag && (capacity || /pack|carry|fits?|sleeve/.test(normalized))) && "packing",
+      (bag && /\b(travel|weekend|trip|carry.on|flight)\b/.test(normalized)) && "bagTravel",
+      (bag && /\b(commut(?:e|ing)|school|office|everyday)\b/.test(normalized)) && "bagCommute",
+      (shoe && /\b(trail|hiking)\b/.test(normalized)) && "shoeTrail",
+      (shoe && /\b(everyday|casual|walking|comfort)\b/.test(normalized)) && "shoeEveryday", (size || color || /\bfit\b/.test(normalized)) && "fit"].filter(Boolean),
     laptopMode: comparison ? "compare" : portability ? "portable" : quick ? "quick" : coding ? "work" : gaming ? "gaming" : "",
     portability,
     rank: light ? "weight" : batteryFirst ? "battery" : null,
@@ -45,7 +49,8 @@ function detect(text) {
     brand: brand ? brand[1][0].toUpperCase() + brand[1].slice(1) : "",
     laptopUse: gaming ? "Gaming & creative" : study && !coding ? "Study & everyday" : coding || /\bwork\b/.test(normalized) ? "Coding & work" : "",
     bagUse: /\b(travel|weekend|carry.on|trip)\b/.test(normalized) ? "Travel" : /\b(commute|everyday|work|school)\b/.test(normalized) ? "Everyday" : "",
-    shoeUse: /\btrail\b/.test(normalized) ? "Trail" : /\broad\b/.test(normalized) ? "Road" : /\bracing\b/.test(normalized) ? "Racing" : "",
+    shoeUse: /\b(trail|hiking)\b/.test(normalized) ? "Trail" : /\broad\b/.test(normalized) ? "Road" :
+      /\bracing\b/.test(normalized) ? "Racing" : /\b(everyday|casual|walking)\b/.test(normalized) ? "Everyday" : "",
     sleeve: /\b16[- ]?inch\b/.test(normalized) ? "16" : /\b15(?:\.6)?[- ]?inch\b/.test(normalized) ? "15.6" : /\b14[- ]?inch\b/.test(normalized) ? "14" : ""
   };
 }
@@ -65,7 +70,7 @@ const dataKey = "sneakers-webmorph-layout";
 let preferences = {};
 try { preferences = JSON.parse(localStorage.getItem(dataKey)) || {}; } catch {}
 if (!preferences || Array.isArray(preferences) || typeof preferences !== "object") preferences = {};
-/** @type {{ category:string|null, filters:Record<string,string|number>, quick:boolean, standard:boolean, laptopMode:string, readable:boolean, rank?:string, signals?:string[], hints?:string[], detailFields?:string[], comparisonIds?:string[], portability?:boolean }} */
+/** @type {{ category:string|null, filters:Record<string,string|number>, quick:boolean, standard:boolean, laptopMode:string, readable:boolean, rank?:string, signals?:string[], hints?:string[], detailFields?:string[], comparisonIds?:string[], comparisonGoal?:string, inferred?:string, pathStep?:number, pathPanel?:string, preferredPanel?:string, portability?:boolean }} */
 let view = { category: null, filters: {}, quick: false, standard: false, laptopMode: "browse", readable: Boolean(preferences.readable) };
 let previous = null;
 let visible = originalProducts;
@@ -124,10 +129,11 @@ function department(category, request = null, productId = null, followUp = false
   savePreviousView();
   /** @type {Record<string, string|number>} */
   const filters = {};
+  const existingComparison = followUp && view.category === "laptop" && view.laptopMode === "compare";
   if (request) {
     filters.budget = request.budget;
     filters.brand = request.brand;
-    if (category === "laptop") Object.assign(filters, { use: request.laptopUse, ram: request.ram, ssd: request.ssd });
+    if (category === "laptop") Object.assign(filters, { use: existingComparison && request.laptopMode === "compare" ? undefined : request.laptopUse, ram: request.ram, ssd: request.ssd });
     if (category === "bag") Object.assign(filters, { use: request.bagUse, capacity: request.capacity, sleeve: request.sleeve, color: request.color });
     if (category === "shoe") Object.assign(filters, { color: request.color, size: request.size, sizeSystem: request.sizeSystem, use: request.shoeUse });
   }
@@ -143,7 +149,8 @@ function department(category, request = null, productId = null, followUp = false
   view = {
     category, filters: applied, signals, hints: request?.hints || [],
     comparisonIds: category === "laptop" && request?.comparisonIds?.length ? request.comparisonIds
-      : followUp && category === "laptop" && !request?.laptopMode ? view.comparisonIds : undefined,
+      : existingComparison && (!request?.laptopMode || request.laptopMode === "compare") ? view.comparisonIds : undefined,
+    comparisonGoal: request?.comparisonGoal || (existingComparison ? view.comparisonGoal : undefined),
     detailFields: request?.detailFields?.length ? request.detailFields : followUp ? view.detailFields : [],
     quick: category === "laptop" ? signals.includes("quick") : Boolean(request?.quick || (followUp && view.quick)),
     readable: request?.readable ?? view.readable,
@@ -167,7 +174,8 @@ function matchingProducts(f = view.filters) {
         ? matchingColors.some((name) => p.sizesByColor[name]?.includes(Number(f.size)))
         : p.sizes?.includes(Number(f.size));
     }
-    return (!f.budget || p.price <= Number(f.budget)) && (!f.use || p.use === f.use) &&
+    const productUse = p.use || (view.category === "shoe" ? "Everyday" : undefined);
+    return (!f.budget || p.price <= Number(f.budget)) && (!f.use || productUse === f.use) &&
       (!f.ram || p.ram >= Number(f.ram)) && (!f.ssd || p.ssd >= Number(f.ssd)) &&
       (!f.capacity || p.capacity >= Number(f.capacity)) &&
       (!f.sleeve || Number(p.sleeve?.match(/\d+(?:\.\d+)?/)?.[0]) >= Number(f.sleeve)) &&
@@ -256,7 +264,7 @@ function rebuild(id) {
   document.body.dataset.density = view.readable ? "readable" : view.quick || narrowComparison.matches ? "compact" : "normal";
   $(".slider").hidden = !visible.length || laptopLayout() === "quick";
   $("#product").hidden = !visible.length || laptopLayout() === "quick";
-  if (view.category === "laptop") $("#nav").after(highlights);
+  if (view.category === "laptop") $(".slider").after(highlights);
   else if (layoutPlan.length || view.detailFields?.length) $("#laptopWorkflow").before(highlights);
   else $(".slider").after(highlights);
   renderNavigation();
@@ -278,6 +286,11 @@ function rebuild(id) {
 function specs(entries) {
   return '<dl class="shopSpecs">' + entries.map(([name,value]) => '<div><dt>' + esc(name) + '</dt><dd>' + esc(value) + '</dd></div>').join("") + '</dl>';
 }
+const comparisonOrder = {
+  travel: ["Weight", "Battery capacity", "Ports"],
+  gaming: ["Graphics", "Processor", "Memory", "SSD"],
+  work: ["Processor", "Memory", "SSD"]
+};
 function laptopComparison() {
   const selected = view.comparisonIds || [];
   const matches = new Set(visible.map(product => product.id));
@@ -288,16 +301,25 @@ function laptopComparison() {
       return '<label>Laptop ' + (slot + 1) + '<select data-comparison-slot="' + slot + '"><option value="">Choose a laptop</option>' +
         choices.map(product => '<option value="' + esc(product.id) + '"' + (selected[slot] === product.id ? ' selected' : '') + '>' +
           esc(product.name + (matches.has(product.id) ? "" : " (outside current filters)")) + '</option>').join("") + '</select></label>';
-    }).join("") + '</fieldset>';
+    }).join("") + '</fieldset><div class="workflowActions comparisonGoals" aria-label="Comparison priorities">' +
+    [["travel","Travel"], ["gaming","Gaming"], ["work","Programming"]].map(([goal,label]) =>
+      button(label, 'class="workflowButton" data-comparison-goal="' + goal + '" aria-pressed="' +
+        (view.comparisonGoal === goal) + '"')).join("") + '</div>';
   const comparisons = selected.map(id => products.laptop.find(product => product.id === id)).filter(Boolean);
   if (comparisons.length < 2) return controls + '<p role="status">Choose at least two laptops to see their specs side by side.</p>';
   /** @type {Array<[string, (item:CatalogItem) => string]>} */
   const rows = [["Demo price", money], ["Processor", (item) => item.cpu], ["Memory", (item) => item.ram + " GB"], ["SSD", (item) => item.ssd + " GB"],
-    ["Graphics", (item) => item.gpu], ["Battery capacity", (item) => item.battery], ["Weight", (item) => item.weight]];
+    ["Graphics", (item) => item.gpu], ["Battery capacity", (item) => item.battery], ["Weight", (item) => item.weight], ["Ports", (item) => item.ports]];
   const mobile = '<section class="compareCards" aria-label="Comparison at a glance"><h2>Compare at a glance</h2><ul>' +
     comparisons.map((item) => '<li><h3>' + esc(item.name) + '</h3>' +
       specs([["Demo price", money(item)], ["Memory", item.ram + " GB"], ["Weight", item.weight]]) + '</li>').join("") + '</ul></section>';
-  return controls + mobile + '<details class="compareDetails" open><summary>Full comparison specs</summary><div id="tech-compare" class="compareScroll" tabindex="0" aria-label="Compare laptops"><table><caption>Compare laptops</caption><thead><tr><th scope="col">Specification</th>' +
+  const leadRows = comparisonOrder[view.comparisonGoal] || [];
+  rows.sort((first, second) => (leadRows.includes(first[0]) ? leadRows.indexOf(first[0]) : leadRows.length) -
+    (leadRows.includes(second[0]) ? leadRows.indexOf(second[0]) : leadRows.length));
+  const travelCards = view.comparisonGoal === "travel" ? '<section class="travelComparison"><h2>Travel trade-offs</h2><ul>' +
+    comparisons.map(item => '<li><strong>' + esc(item.name) + '</strong>' +
+      specs([["Weight",item.weight],["Battery capacity",item.battery],["Ports",item.ports]]) + '</li>').join("") + '</ul></section>' : "";
+  return controls + travelCards + mobile + '<details class="compareDetails" open><summary>Full comparison specs</summary><div id="tech-compare" class="compareScroll" tabindex="0" aria-label="Compare laptops"><table><caption>Compare laptops</caption><thead><tr><th scope="col">Specification</th>' +
     comparisons.map((item) => '<th scope="col">' + esc(item.name) + '<small>' +
       (matches.has(item.id) ? "Matches current filters" : "Outside current filters") + '</small></th>').join("") +
     '</tr></thead><tbody>' + rows.map(([label, value]) =>
@@ -308,7 +330,7 @@ function laptopComparison() {
 }
 function updateComparisonDetails() {
   const details = $(".compareDetails");
-  if (details) details.open = !narrowComparison.matches && !view.readable;
+  if (details) details.open = !narrowComparison.matches && !view.readable && view.comparisonGoal !== "travel";
 }
 narrowComparison.addEventListener("change", () => { if (view.category) rebuild(visible[index]?.id); });
 function laptopReason() {
@@ -568,7 +590,7 @@ function planShoppingGoal(query) {
     (view.category === "laptop" && (intent.laptopMode || intent.rank || intent.laptopUse));
   const contextual = Boolean(view.category && detail && !intent.choices.length);
   const sameCategory = intent.choices.length === 1 && intent.choices[0] === view.category;
-  const continuation = /\b(?:make it|make these|instead|keep my budget|same budget|this one|these options)\b/i.test(query);
+  const continuation = /\b(?:make it|make these|compare (?:these|those|them)|instead|keep my budget|same budget|this one|these options)\b/i.test(query);
   const confidence = contextual ? "contextual" : intent.choices.length === 1 ? "explicit" : "uncertain";
   return { intent, confidence, categories: contextual ? [view.category] : intent.choices, followUp: contextual || (sameCategory && continuation) };
 }
@@ -659,12 +681,13 @@ document.addEventListener("click", (event) => {
   const control = event.target.closest("button, .menuItem");
   if (!(control instanceof HTMLElement)) return;
   const p = visible[index];
-  const { department: category, pick, slideIndex, colorIndex, size: chosen, action, compare, laptopMode, travelSort: sort, budget, checkout: productId } = control.dataset;
+  const { department: category, pick, slideIndex, colorIndex, size: chosen, action, compare, comparisonGoal, laptopMode, travelSort: sort, budget, checkout: productId } = control.dataset;
   if (category) department(category, null, pick);
   else if (control.matches(".shopHome")) { $(".searchInput").value = ""; department(null); window.scrollTo(0,0); }
   else if (action === "store-picks") { department(null); $("#storePicks").scrollIntoView(); }
   else if (slideIndex !== undefined) {
     moveTo(Number(slideIndex));
+    noteLaptopInspection();
   } else if (!view.category && control.matches(".menuItem")) {
     moveTo([...$("#taskNav").children].indexOf(control));
   } else if (typeof colorIndex !== "undefined" && p) {
@@ -675,7 +698,13 @@ document.addEventListener("click", (event) => {
   } else if (chosen) {
     size = Number(chosen);
     renderCurrent(false);
+    inferShoppingPath("shoeEveryday");
     $(".sizes [aria-pressed='true']")?.focus({ preventScroll: true });
+  } else if (comparisonGoal && Object.hasOwn(comparisonOrder, comparisonGoal)) {
+    savePreviousView();
+    view = { ...view, comparisonGoal };
+    renderWorkspace(p);
+    $('[data-comparison-goal="' + comparisonGoal + '"]')?.focus({ preventScroll:true });
   } else if (compare) {
     const panel = control.closest("[data-component]")?.getAttribute("data-component");
     const position = visible.findIndex((item) => item.id === compare);
@@ -690,7 +719,7 @@ document.addEventListener("click", (event) => {
     target.scrollIntoView();
   } else if (laptopModes.includes(laptopMode)) {
     savePreviousView();
-    view = { ...view, signals: laptopMode === "browse" ? [] : [laptopMode], hints: [], laptopMode, quick: laptopMode === "quick", standard: false, portability: false, rank: null };
+    view = { ...view, signals: laptopMode === "browse" ? [] : [laptopMode], hints: [], inferred:undefined, laptopMode, quick: laptopMode === "quick", standard: false, portability: false, rank: null };
     rebuild(p?.id);
     const target = $(!layoutPlan.length ? "#shoppingSections" : "#laptopResults");
     target.tabIndex = -1;

@@ -210,11 +210,11 @@ function handleAIReply(result, message = "") {
     const selected = products[category].find((product) => product.id === result.productId);
     const laptopMode = category === "laptop" && parsed.laptopMode && (!result.mode || result.mode === "browse") ? parsed.laptopMode : laptopModes.includes(result.mode) ? result.mode : null;
     department(category, {
-      signals, hints, detailFields:fields, comparisonIds:parsed.comparisonIds, budget: f.budget, ram: f.ram, ssd: f.ssd, capacity: f.capacity, sleeve: f.sleeve,
+      signals, hints, detailFields:fields, comparisonIds:parsed.comparisonIds, comparisonGoal:parsed.comparisonGoal, budget: f.budget, ram: f.ram, ssd: f.ssd, capacity: f.capacity, sleeve: f.sleeve,
       size: f.size, sizeSystem: f.sizeSystem, color: f.color, brand: f.brand, laptopMode, rank: result.rank,
       laptopUse: f.use || parsed.laptopUse, bagUse: f.use || parsed.bagUse, shoeUse: f.use || parsed.shoeUse, quick: result.quick === true,
       readable: typeof result.readable === "boolean" ? result.readable : undefined
-    }, selected?.id, result.preserveFilters === true && view.category === category);
+    }, selected?.id, view.category === category && (result.preserveFilters === true || (view.laptopMode === "compare" && laptopMode === "compare" && !parsed.comparisonIds.length && Boolean(parsed.comparisonGoal))));
     announceChatLayout(category, result.reply);
   } else if (result.action === "layout") {
     if (typeof result.readable !== "boolean") throw new Error("Unknown layout preference");

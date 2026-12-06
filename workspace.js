@@ -35,7 +35,7 @@ function planForView() {
   const intent = { objective:view.laptopMode, signals:[...signals], urgent:view.quick, budget:Number(view.filters.budget) || null,
     constraints:view.filters, readable:view.readable };
   const plan = WebMorph.compose(intent, { department:view.category, compact:narrowComparison.matches, hasProducts:Boolean(visible.length),
-    feedback:feedback(), history:usage(), hints:view.hints || [] });
+    feedback:feedback(), preferredPanel:view.preferredPanel, history:usage(), hints:view.hints || [] });
   return WebMorph.validPlan(plan, view.category) ? plan : [];
 }
 const layoutRegions = "#storeHome, #shoppingSections, [data-component], .slider, #productHighlights, #product";
@@ -95,7 +95,66 @@ function budgetPanel() {
     esc(money({ price:Number(view.filters.budget || lowest.price) })) + '. Lowest demo price is ' + esc(money(lowest)) +
     '.</p>' + budgetForm() + detailsButton(lowest, "View lowest-priced match") + '</section>';
 }
+const inspectedLaptops = [];
+const dismissedPaths = new Set();
+
+function inferShoppingPath(id) {
+  if (view.standard || lockedLayout() || layoutPlan.length || dismissedPaths.has(id)) return;
+  savePreviousView();
+  view = { ...view, signals:[id], inferred:id };
+  rebuild(previous.product);
+}
+function noteLaptopInspection() {
+  if (view.category !== "laptop" || !visible[index]) return;
+  const id = visible[index].id;
+  if (!inspectedLaptops.includes(id)) inspectedLaptops.push(id);
+  if (inspectedLaptops.length >= 3) inferShoppingPath("shortlist");
+}
+function taskPath(id, product) {
+  const bagOrder = button("Review demo order",'class="workflowButton" data-checkout="' + esc(product.id) + '"');
+  const shoeOrder = '<a class="workflowButton" href="#product">Review your size and buy</a>';
+  const sizeLink = '<a class="workflowButton" href="#variants">Choose color and size</a>';
+  const paths = {
+    bagTravel: [
+      ["Plan your packing", [["Capacity",product.capacity + " L"],["What fits",product.packing?.join(" · ")]], ""],
+      ["Check dimensions", [["Dimensions",product.dimensions],["Weight",product.weight]], ""],
+      ["Review bag", [["Bag",product.name],["Demo price",money(product)]], bagOrder]
+    ],
+    bagCommute: [
+      ["Check laptop fit", [["Laptop sleeve",product.sleeve],["Design",product.design]], ""],
+      ["Plan daily organization", [["Pockets",product.pockets],["Material",product.material]], ""],
+      ["Review bag", [["Bag",product.name],["Demo price",money(product)]], bagOrder]
+    ],
+    shoeTrail: [
+      ["Check terrain suitability", [["Best for",product.details?.["Best for"] || product.use],["Outsole",product.details?.Outsole],["Design",product.design]], ""],
+      ["Choose trail fit", [["Fit",product.fit],["Size scale",product.sizeSystem]], sizeLink],
+      ["Review shoes", [["Shoes",product.name],["Demo price",money(product)]], shoeOrder]
+    ],
+    shoeEveryday: [
+      ["Choose your size", [["Fit",product.fit],["Size scale",product.sizeSystem]], sizeLink],
+      ["Check style and construction", [["Design",product.design],["Upper",product.details?.Upper]], ""],
+      ["Review shoes", [["Shoes",product.name],["Demo price",money(product)]], shoeOrder]
+    ]
+  };
+  const steps = paths[id];
+  const position = view.pathPanel === id ? view.pathStep || 0 : 0;
+  const [title,rows,action] = steps[position];
+  const attrs = step => 'class="workflowButton" data-path="' + id + '" data-path-step="' + step + '"';
+  return '<nav class="taskSequence workflowActions" aria-label="' + esc(componentMeta(id).title + " steps") + '">' +
+    steps.map(([name], step) => button(name, attrs(step) + (position === step ? ' aria-current="step"' : ""))).join("") +
+    '</nav><section class="taskStep"><h2 tabindex="-1">' + esc(title) + '</h2>' +
+    specs(rows.filter(([,value]) => value)) + action +
+    (position + 1 < steps.length ? button("Next: " + steps[position + 1][0], attrs(position + 1)) : "") + '</section>';
+}
+
 const panelRenderers = {
+  shortlist: () => '<h2>Compare the laptops you viewed</h2><ol>' +
+    inspectedLaptops.slice(-3).map(id => '<li>' + esc(products.laptop.find(item => item.id === id)?.name) + '</li>').join("") +
+    '</ol>' + button("Compare viewed laptops",'class="workflowButton" data-compare-shortlist'),
+  bagTravel: product => taskPath("bagTravel", product),
+  bagCommute: product => taskPath("bagCommute", product),
+  shoeTrail: product => taskPath("shoeTrail", product),
+  shoeEveryday: product => taskPath("shoeEveryday", product),
   work: () => workloadList(false),
   gaming: () => workloadList(true),
   portable: () => travelList() + '<div class="workflowActions">' +
@@ -122,13 +181,19 @@ function renderWorkspace(product) {
   if (feedback()[layoutPlan[0].id] > 0) reasons.push("your preferred section");
   if (usage()[layoutPlan[0].id]) reasons.push("previous interactions");
   if (lockedLayout()) reasons.push("locked layout");
+  if (view.inferred === "shortlist") reasons.push("you viewed three laptop models");
+  if (view.inferred === "shoeEveryday") reasons.push("you selected a size");
+  if (view.inferred === "bagTravel" || view.inferred === "bagCommute") reasons.push("you opened the packing details");
   $("#laptopReason").textContent = lead + " first" + (reasons.length ? " · " + reasons.join(" · ") : " for this shopping goal") + ".";
   const canCompare = view.category === "laptop" && visible.length > 1 && !layoutPlan.some(panel => ["compare","quick"].includes(panel.id));
   $("#laptopModes").innerHTML = (canCompare ? button("Compare specs",'class="workflowButton" data-laptop-mode="compare"') : "") +
+    (view.inferred ? button("Keep browsing",'class="workflowButton" data-dismiss-path') : "") +
     (previous ? button("Undo",'class="workflowButton" data-action="undo"') : "");
   results.innerHTML = layoutPlan.map(panel => {
     const meta = componentMeta(panel.id);
-    const content = panelRenderers[panel.id](product);
+    const promote = !lockedLayout() && layoutPlan.length > 1 && layoutPlan[0].id !== panel.id
+      ? button("Show " + meta.title.toLowerCase() + " first", 'class="workflowButton sectionFeedback" data-layout-command="prefer" data-feedback-panel="' + panel.id + '"') : "";
+    const content = panelRenderers[panel.id](product) + promote;
     const attrs = ' id="panel-' + panel.id + '" data-component="' + panel.id + '"';
     return panel.expanded ? '<section' + attrs + ' aria-label="' + esc(meta.title) + '">' + content + '</section>' :
       '<details' + attrs + '><summary>' + esc(meta.title) + '</summary>' + content + '</details>';
@@ -145,6 +210,31 @@ function layoutManagementControls() {
 }
 document.addEventListener("click", event => {
   if (!(event.target instanceof HTMLElement)) return;
+  const action = event.target.closest("button, a");
+  if (action?.hasAttribute("data-dismiss-path") && view.inferred) {
+    dismissedPaths.add(view.inferred);
+    restoreShoppingLayout();
+    return;
+  }
+  if (action?.hasAttribute("data-compare-shortlist") && view.category === "laptop") {
+    department("laptop",{laptopMode:"compare", comparisonIds:inspectedLaptops.slice(-3)},null,true);
+    $("#panel-compare select")?.focus();
+    return;
+  }
+  if (action instanceof HTMLElement && action.dataset.path && layoutPlan.some(panel => panel.id === action.dataset.path)) {
+    const step = Number(action.dataset.pathStep);
+    if (!Number.isInteger(step) || step < 0 || step > 2) return;
+    view = { ...view, pathPanel:action.dataset.path, pathStep:step };
+    renderWorkspace(visible[index]);
+    $("#panel-" + action.dataset.path + " .taskStep h2")?.focus();
+    return;
+  }
+  if (action?.matches('#shoppingSections a[href="#packing"]') && view.category === "bag" && visible[index] && !layoutPlan.length) {
+    event.preventDefault();
+    inferShoppingPath(visible[index].use === "Travel" ? "bagTravel" : "bagCommute");
+    ($("#laptopWorkflow:not([hidden])") || $("#packing"))?.scrollIntoView();
+    return;
+  }
   const anchor = /** @type {HTMLAnchorElement|null} */ (event.target.closest('#shoppingSections a[href^="#panel-"]'));
   if (anchor) {
     const panel = document.getElementById(anchor.hash.slice(1));
@@ -166,16 +256,24 @@ document.addEventListener("click", event => {
       preferences.locks ||= {};
       preferences.locks[view.category] = lockedLayout() ? null : { mode:laptopLayout(), panels:structuredClone(layoutPlan) };
     } else {
-      const id = $("#feedbackSection")?.value;
+      const id = action?.getAttribute("data-feedback-panel") || $("#feedbackSection")?.value;
       if (!componentMeta(id)) return;
       preferences.feedback = { ...feedback(), [id]:command === "prefer" ? 1 : -1 };
+      view = { ...view, preferredPanel:command === "prefer" ? id : undefined };
     }
     savePreferences();
     rebuild(previous.product);
   }
   shopStatus(command === "restore" ? "Saved layout restored." : command === "lock" ?
     (lockedLayout() ? "Layout locked for this department." : "Layout unlocked.") : "Section preference saved.");
-  $('[data-layout-command="' + command + '"]')?.focus({preventScroll:true});
+  if (action?.hasAttribute("data-feedback-panel")) {
+    const lead = $("#panel-" + layoutPlan[0]?.id);
+    if (lead) {
+      lead.tabIndex = -1;
+      lead.focus({preventScroll:true});
+      lead.scrollIntoView({block:"nearest"});
+    }
+  } else $('[data-layout-command="' + command + '"]')?.focus({preventScroll:true});
 });
 
 const cartKey = "switchyard-cart-v1";

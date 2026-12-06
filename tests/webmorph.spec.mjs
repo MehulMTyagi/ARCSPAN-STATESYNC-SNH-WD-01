@@ -196,7 +196,7 @@ test("an attribute question in chat promotes actual catalog details", async ({pa
   await expect(page.locator("#productHighlights .featureDesc").first()).toContainText("nylon");
 });
 
-test("changed highlights animate above the carousel and respect reduced motion", async ({page}) => {
+test("changed highlights animate below the carousel and respect reduced motion", async ({page}) => {
   await page.emulateMedia({reducedMotion:"no-preference"});
   await page.evaluate(() => {
     const original = Element.prototype.animate;
@@ -207,8 +207,7 @@ test("changed highlights animate above the carousel and respect reduced motion",
   });
   await search(page, "Gaming laptop");
   const strip = page.locator("#productHighlights");
-  await expect(strip).toBeInViewport();
-  expect(await strip.evaluate(el => el.compareDocumentPosition(document.querySelector(".slider")) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+  await expect(page.locator(".slider + #productHighlights")).toBeVisible();
   await search(page, "Travel friendly laptop");
   const frames = await page.evaluate(() => window.highlightFrames);
   expect(frames[0].filter).toBe("blur(3px)");
@@ -219,13 +218,13 @@ test("changed highlights animate above the carousel and respect reduced motion",
   expect(await strip.evaluate(el => el.getAnimations().length)).toBe(0);
 });
 
-test("laptop highlights stay directly below the header when intent changes", async ({page}) => {
+test("laptop highlights stay between the carousel and buy section when intent changes", async ({page}) => {
   await page.locator(".departmentNav [data-department=laptop]").click();
-  await expect(page.locator("#nav + #productHighlights")).toBeVisible();
+  await expect(page.locator(".slider + #productHighlights")).toBeVisible();
   await search(page, "Travel friendly laptop");
-  await expect(page.locator("#nav + #productHighlights .featureTitle").first()).toHaveText("Weight");
+  await expect(page.locator(".slider + #productHighlights .featureTitle").first()).toHaveText("Weight");
   await search(page, "Gaming laptop");
-  await expect(page.locator("#nav + #productHighlights .featureTitle").first()).toHaveText("Processor");
+  await expect(page.locator(".slider + #productHighlights .featureTitle").first()).toHaveText("Processor");
 });
 
 test("choose and keep exactly the named or manually selected comparison laptops", async ({page}) => {
@@ -248,4 +247,44 @@ test("choose and keep exactly the named or manually selected comparison laptops"
   await picker.nth(1).selectOption("legion-5-16irx9");
   await expect(columns.nth(1)).toContainText("Outside current filters");
   await expect(columns.nth(1)).toContainText("Legion 5");
+});
+
+test("a shortlist is inferred from browsing and follow-up intent changes the same comparison", async ({page}) => {
+  await page.locator(".departmentNav [data-department=laptop]").click();
+  for (const index of [1,3,6]) await page.locator('[data-slide-index="' + index + '"]').click();
+  await expect(page.locator("#laptopReason")).toContainText("you viewed three laptop models");
+  await page.getByRole("button",{name:"Compare viewed laptops"}).click();
+  const selected = () => page.locator("[data-comparison-slot]").evaluateAll(nodes => nodes.map(node => node.value));
+  const models = await selected();
+  expect(models.every(Boolean)).toBe(true);
+  await search(page,"Compare these for travel");
+  expect(await selected()).toEqual(models);
+  await expect(page.getByRole("heading",{name:"Travel trade-offs"})).toBeVisible();
+  await expect(page.locator("#tech-compare")).toBeHidden();
+  await search(page,"Compare these for gaming");
+  expect(await selected()).toEqual(models);
+  await expect(page.locator("#tech-compare tbody th").first()).toHaveText("Graphics");
+});
+test("bags and shoes offer distinct steps with working progression", async ({page}) => {
+  await search(page,"Travel bag for a weekend trip");
+  await page.getByRole("button",{name:"Next: Check dimensions"}).click();
+  await expect(page.locator("#panel-bagTravel .taskStep h2")).toBeFocused();
+  await page.getByRole("button",{name:"Next: Review bag"}).click();
+  await page.locator("#panel-bagTravel").getByRole("button",{name:"Review demo order"}).click();
+  await expect(page.locator("#checkoutTitle")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await search(page,"Bag for commuting to the office");
+  await expect(page.locator("#panel-bagCommute .taskStep h2")).toHaveText("Check laptop fit");
+  await search(page,"Trail shoes");
+  await expect(page.locator("#panel-shoeTrail .taskStep h2")).toHaveText("Check terrain suitability");
+  await search(page,"Everyday walking shoes");
+  await expect(page.locator("#panel-shoeEveryday .taskStep h2")).toHaveText("Choose your size");
+});
+test("in-context feedback immediately moves a panel and its navigation link first", async ({page}) => {
+  await search(page,"Laptop for programming on flights");
+  expect((await panels(page))[0]).not.toBe("work");
+  await page.getByRole("button",{name:"Show programming picks first"}).click();
+  expect((await panels(page))[0]).toBe("work");
+  await expect(page.locator("#shoppingSections a").first()).toHaveAttribute("href","#panel-work");
 });
