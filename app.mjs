@@ -1,4 +1,4 @@
-import { mountCommandSearch, mountReveal, mountTooltips } from "./components/interactions.ts";
+import { mountCommandSearch, mountFeatureCards, mountReveal, mountTooltips } from "./components/interactions.ts";
 import { mountCodeDisplay, mountSmoothCaret, vanishEmail } from "./components/inputs.ts";
 import { StateSync, defaultVariant, checkoutLines } from "./statesync-browser.mjs";
 import { mountShoppingChat } from "./shopping-chat.mjs";
@@ -155,9 +155,10 @@ function renderProduct(state,p) {
   const highlights=el("productHighlights");
   if(highlights.dataset.product!==String(p.id)) {
     highlights.dataset.product=p.id;
-    highlights.innerHTML=featured.map(([key,value],index)=>'<details class="feature" name="product-detail-card"><summary><span class="featureGlyph" aria-hidden="true">'+
+    highlights.innerHTML=featured.map(([key,value],index)=>'<article class="feature" data-feature-index="'+index+'"><button type="button" class="feature-select" aria-pressed="'+(index===0)+'"><span class="featureGlyph" aria-hidden="true">'+
       ["▣","↔","◇","▤"][index]+'</span><span class="featureText"><span class="featureTitle">'+html(key)+'</span><span class="featureDesc">'+html(value)+
-      '</span></span><span class="featureExpand" aria-hidden="true"></span></summary><div class="featureMore"><button type="button" data-action="view-specifications">View full specifications <span aria-hidden="true">↗</span></button></div></details>').join("");
+      '</span></span><span class="featureExpand" aria-hidden="true">•••</span></button><button type="button" class="feature-specs" data-action="view-specifications"'+
+      (index===0?'':' hidden')+'>Full specifications <span aria-hidden="true">↗</span></button></article>').join("");
     refreshFeatures();
   }
   el("overview").innerHTML=specList(featured);
@@ -312,6 +313,8 @@ function access() {
   el("authLauncher").hidden=!collapsed;
   el("authPane").hidden=collapsed;
   el("authBack").hidden=!waitingForSignIn;
+  el("headerLogout").hidden=!account;
+  el("headerLogout").disabled=sync.signingOut;
   storefront.hidden=!allowBrowse;
   storefront.inert=!allowBrowse;
   el("accessScreen").hidden=allowBrowse;
@@ -667,6 +670,7 @@ const pickDescriptions=["A portable 14-inch laptop for work and study.","28 L of
 el("homePicks").innerHTML=featured.map((item,index)=>pick(item,pickDescriptions[index])).join("");
 el("homeArt").innerHTML=featured.map(item=>'<span class="introCutout '+item.group+'"><img alt="" src="'+html(path(item.img))+'"></span>').join("");
 const refreshFeatures=mountReveal(el("productHighlights"));
+mountFeatureCards(el("productHighlights"));
 mountCommandSearch(items.values(),browseQuery);
 mountSmoothCaret();
 mountTooltips(el("storefront"));

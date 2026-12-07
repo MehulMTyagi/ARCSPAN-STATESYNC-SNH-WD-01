@@ -109,10 +109,11 @@ export async function vanishEmail(input: HTMLInputElement) {
   if(!dots.length) return;
   input.after(canvas);
   input.classList.add("email-vanishing");
+  const duration=610;
   const started = performance.now();
   await new Promise<void>(resolve=>{
     function draw(now: number) {
-      const step=Math.min(1,(now-started)/430);
+      const step=Math.min(1,(now-started)/duration);
       context!.clearRect(0,0,canvas.width,canvas.height);
       for(const dot of dots) {
         const progress=Math.min(1,Math.max(0,step*1.6-dot.x/canvas.width*.6));
@@ -127,7 +128,7 @@ export async function vanishEmail(input: HTMLInputElement) {
       cancelAnimationFrame(frame);
       resolve();
     }
-    const deadline=window.setTimeout(finish,480);
+    const deadline=window.setTimeout(finish,duration+65);
     let frame=requestAnimationFrame(draw);
   });
   canvas.remove();

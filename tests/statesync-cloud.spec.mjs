@@ -136,8 +136,7 @@ test("real Supabase restores between desktop and mobile, reconciles offline cart
     await expect(b.locator("#color")).toHaveValue(color);
     await expect(b.locator("#size")).toHaveValue(size);
     await synced(b);
-    await a.locator("#syncToggle").click();
-    await a.getByRole("button",{name:"Sign out",exact:true}).click();
+    await a.getByRole("button",{name:"Log out",exact:true}).click();
     await expect(a.getByRole("button",{name:"Sign in",exact:true})).toBeVisible();
     await signIn(a);
     await expect(a.locator("#productTitle")).toHaveText(title);

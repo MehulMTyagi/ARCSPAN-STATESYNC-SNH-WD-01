@@ -62,6 +62,7 @@ export function mountShoppingChat(catalog) {
   const close=document.getElementById("shopChatClose"), input=document.getElementById("shopChatInput");
   const log=document.getElementById("shopChatLog"), mode=document.getElementById("shopChatMode");
   const dock=toggle.closest(".chat-dock");
+  const quickForm=document.getElementById("quickChatForm"), quickInput=document.getElementById("quickChatInput");
   let pinned=false;
   let closeTimer;
   mode.textContent="Catalog assistant";
@@ -104,7 +105,7 @@ export function mountShoppingChat(catalog) {
     menu.hidden=!open;
     if(!open) pinned=false;
     toggle.setAttribute("aria-expanded",String(open));
-    if(focus) (open?menu.querySelector("button"):toggle).focus();
+    if(focus) (open?quickInput:toggle).focus();
   }
   dock.addEventListener("pointerenter",event=>{
     if(event.pointerType==="mouse" && panel.hidden && !document.getElementById("storefront").inert) setMenu(true);
@@ -121,12 +122,21 @@ export function mountShoppingChat(catalog) {
       setMenu(true,{focus:true});
     }
   });
-  document.getElementById("shopChatOpen").addEventListener("click",()=>setOpen(true));
-  menu.querySelectorAll("[data-chat-start]").forEach(action=>action.addEventListener("click",()=>{
+  document.getElementById("shopChatOpen").addEventListener("click",()=>{
+    if(quickInput.value.trim()) {
+      input.value=quickInput.value;
+      quickInput.value="";
+    }
     setOpen(true);
-    input.value=action.dataset.chatStart;
-    input.dispatchEvent(new Event("input",{bubbles:true}));
-  }));
+  });
+  quickForm.addEventListener("submit",event=>{
+    event.preventDefault();
+    const text=quickInput.value.trim();
+    if(!text) return;
+    quickInput.value="";
+    setOpen(true);
+    send(text);
+  });
   dock.addEventListener("keydown",event=>{
     if(event.key==="Escape") {event.preventDefault();setMenu(false,{focus:true});}
   });
@@ -140,17 +150,21 @@ export function mountShoppingChat(catalog) {
     input.focus();
     input.dispatchEvent(new Event("input",{bubbles:true}));
   }));
+  function send(text) {
+    message(text,"You");
+    const reply=catalogReply(text,catalog);
+    message(reply.text,"Switchyard",reply.picks);
+    input.focus();
+  }
   document.getElementById("shopChatForm").addEventListener("submit",event=>{
     event.preventDefault();
     const text=input.value.trim();
     if(!text) return;
-    message(text,"You");
     input.value="";
-    const reply=catalogReply(text,catalog);
-    message(reply.text,"Switchyard",reply.picks);
-    input.focus();
+    send(text);
   });
   return ()=>{
+    quickInput.value="";
     pinned=false;
     setMenu(false);
   };

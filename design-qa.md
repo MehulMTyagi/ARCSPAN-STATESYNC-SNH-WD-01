@@ -8,7 +8,7 @@ The result applies to the Switchyard adaptations. Browser screenshots were captu
 | 56 Devouring Details sign-in | Email glyphs disperse on Enter or submit before authentication | Adapted. The canvas samples visible email glyphs in memory. Passwords are excluded. |
 | 68 Animated number input | Single-line six-digit entry with rolling digits, paste, mobile autofill and Supabase verification | Adapted. The browser test intercepts email sending and verification. Real numeric email delivery requires the project template and SMTP setup. |
 | 106 Smooth caret | Animated caret on compatible storefront inputs | Adapted from the public component. Native fields retain the caret where browser APIs do not provide reliable selection geometry, including email, native number fields, IME and reduced-motion use. |
-| 23 Minimal Card Expand | Expandable cards in the four-item key-detail strip and the product recommendations | A key-detail card expands to the full-specifications action. Opening another card collapses it. |
+| 23 Minimal Card Expand | Expandable cards in the four-item key-detail strip and the product recommendations | One key detail is featured above three smaller cards. Selecting a smaller card animates it into the featured position. |
 | 42 Animated Icons 001 | Press feedback and an animated confirmation check on Add to cart | Adapted. The source icon collection and waveform demo are outside the shopping interface. |
 | 99 Animated Icons 002 | Directional hover feedback on product recommendation links | Adapted from the public example. |
 | 43 Vercel Tooltip | Storefront control tooltips with pointer and keyboard support | Adapted. |
@@ -28,7 +28,7 @@ Awwwards MCP 1.23.0 recorded Skiper's login stack, hover census data for preview
 
 The twelve ZIPs contained saved web pages and compiled browser assets. The new pass used their component markup and motion parameters to refine 21, 23, 42, 46, 56, 68, 92, 99, 101, 104 and 106. The existing 64 filter matched the archive’s color matrix and remains tuned to Switchyard's launcher size. There was no standalone 43 archive. Existing keyboard and pointer tooltip behavior covers that reference. The storefront uses its own components, catalog assets and authentication.
 
-The supplied login shows phone, passkey and crypto wallet modes. Switchyard uses its existing email password and email-code flows. Only the email field participates in the particle animation. The detail cards reveal on scroll and expand in place to expose a link to full specifications.
+The supplied login shows phone, passkey and crypto wallet modes. Switchyard uses its existing email password and email-code flows. Only the email field participates in the particle animation. The four detail cards reveal on scroll. The selected card moves into the full-width position and shows the full specifications action. The chat menu accepts a typed question and the header exposes the existing account logout.
 
 ## Verification
 

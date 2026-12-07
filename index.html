@@ -62,6 +62,7 @@
       </form>
       <div class="header-links">
         <button id="syncToggle" data-tooltip="View session and devices" class="basketButton" data-action="sync" aria-haspopup="dialog" aria-controls="syncDialog"><span id="syncIndicator" aria-hidden="true"></span>StateSync</button>
+        <button id="headerLogout" class="basketButton" data-action="logout" hidden>Log out</button>
         <button id="cartToggle" data-tooltip="View items in your cart" class="basketButton" data-action="cart">Cart (0)</button>
         <button type="button" class="limitedOffer" data-action="store-picks">Store picks</button>
       </div>
@@ -254,7 +255,11 @@
     <div class="chat-gooey" aria-hidden="true"><i></i><i></i></div>
     <div id="shopChatMenu" class="chat-menu" role="group" aria-label="Shopping assistant actions" hidden>
       <button type="button" id="shopChatOpen"><span aria-hidden="true">↗</span> Open shopping chat</button>
-      <button type="button" data-chat-start="Laptops under ₹70,000"><span aria-hidden="true">↗</span> Find laptops under ₹70,000</button>
+      <form id="quickChatForm" class="quick-chat-form">
+        <label class="visually-hidden" for="quickChatInput">Ask about a product</label>
+        <input id="quickChatInput" placeholder="Ask about a product…" required maxlength="220" autocomplete="off">
+        <button type="submit" aria-label="Send shopping question">↑</button>
+      </form>
     </div>
     <button type="button" id="shopChatToggle" aria-label="Shopping chat" aria-controls="shopChatMenu" aria-expanded="false">
         <span class="shopChatGlyph" aria-hidden="true"></span>

@@ -159,3 +159,34 @@ export function mountTooltips(scope: HTMLElement) {
   window.addEventListener("scroll",hide,{capture:true,passive:true});
   window.addEventListener("resize",hide);
 }
+
+export function mountFeatureCards(section: HTMLElement) {
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  section.addEventListener("click", event => {
+    const button = (event.target as Element).closest<HTMLButtonElement>(".feature-select");
+    const active = button?.closest<HTMLElement>(".feature");
+    if (!active || !button || button.getAttribute("aria-pressed")==="true") return;
+    const cards = [...section.querySelectorAll<HTMLElement>(".feature")];
+    const bounds = new Map(cards.map(card => [card, card.getBoundingClientRect()]));
+    for (const card of cards) {
+      card.getAnimations().filter(animation => animation.id==="feature-swap").forEach(animation => animation.cancel());
+      card.querySelector(".feature-select")?.setAttribute("aria-pressed", String(card===active));
+      const specs = card.querySelector<HTMLElement>(".feature-specs");
+      if (specs) specs.hidden=card!==active;
+    }
+    const small = cards.filter(card => card!==active)
+      .sort((a,b)=>Number(a.dataset.featureIndex)-Number(b.dataset.featureIndex));
+    section.append(active,...small);
+    button.focus({preventScroll:true});
+    if (reducedMotion.matches) return;
+    for (const card of cards) {
+      const before = bounds.get(card)!;
+      const after = card.getBoundingClientRect();
+      const animation = card.animate([
+        {transform:`translate(${before.left-after.left}px,${before.top-after.top}px) scale(${before.width/after.width},${before.height/after.height})`},
+        {transform:"none"}
+      ], {duration:380,easing:"cubic-bezier(.22,.77,.24,1)"});
+      animation.id="feature-swap";
+    }
+  });
+}
