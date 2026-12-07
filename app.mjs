@@ -17,7 +17,7 @@ const words = text=>String(text||"").toLowerCase().match(/[a-z0-9]+/g)||[];
 const button = (text,attrs="")=>'<button type="button" '+attrs+'>'+html(text)+'</button>';
 let suppressScroll=false, scrollTimer, ready=false, checkoutNotice="", lastScrollKey="";
 let lastTabSignature="", lastCarouselGroup=null, touchStart=null, signingIn=false;
-let authNotice="", codeMode=false, codeEmail="";
+let authNotice="", codeMode=false, codeEmail="", loginOpen=false;
 let linkProduct=new URLSearchParams(location.search).get("product");
 
 function notice(text) { el("shopNotice").textContent=text; el("shopNotice").hidden=!text; }
@@ -79,10 +79,13 @@ function renderCatalog(state) {
   el("pages").innerHTML=count===1?"":Array.from({length:count},(_,i)=>button(i+1,'data-page="'+(i+1)+'" '+(page===i+1?'aria-current="page" disabled':""))).join("");
   renderFilters(state);
 }
-function pick(p,description=p.take||p.design||p.brand) {
-  return '<button type="button" class="storePick" data-product="'+html(p.id)+'"><span class="pickMedia '+p.group+
+function pick(p,description=p.take||p.design||p.brand,expand=false) {
+  const card='<button type="button" class="storePick" data-product="'+html(p.id)+'"><span class="pickMedia '+p.group+
     '"><img alt="" loading="lazy" src="'+html(path(p.img))+'"></span><span class="pickText"><span class="pickCategory">'+
-    html(categories[p.group])+'</span><strong>'+html(p.name)+'</strong><span>'+html(description)+'</span></span><span class="pick-arrow" aria-hidden="true">↗</span></button>';
+    html(categories[p.group])+'</span><strong>'+html(p.name)+'</strong><span>'+html(description)+'</span></span><span class="pick-arrow interactive-arrow" aria-hidden="true"><i></i></span></button>';
+  if(!expand) return card;
+  return '<article class="expandable-pick">'+card+'<details name="recommended-products"><summary aria-label="Quick details for '+html(p.name)+'">Quick details</summary>'+
+    specList(facts(p).slice(0,3))+'<p class="expandable-price">'+html(money(p.price))+'</p></details></article>';
 }
 function renderGuide(p) {
   const collection=[...items.values()].filter(item=>item.group===p.group);
@@ -91,13 +94,13 @@ function renderGuide(p) {
     const alternative=collection.filter(item=>item.id!==p.id).sort((a,b)=>Math.abs(a.capacity-target)-Math.abs(b.capacity-target))[0];
     el("departmentGuide").innerHTML='<div class="guideWrap bagGuide"><div><h2>Plan what you’ll carry</h2><p>Check the fit before you pick a capacity.</p><ul class="packingList">'+
       p.packing.map(item=>'<li>'+html(item)+'</li>').join("")+'</ul></div><div><h3>'+(alternative.capacity>p.capacity?'Need more room?':'Prefer a smaller carry?')+'</h3>'+
-      pick(alternative,alternative.capacity+" L · "+alternative.design)+'</div></div>';
+      pick(alternative,alternative.capacity+" L · "+alternative.design,true)+'</div></div>';
     return;
   }
   const alternatives=p.group==="shoe"?collection.slice(0,3):collection.filter(item=>item.id!==p.id).slice(0,3);
   const title=p.group==="shoe"?"From the original sneaker lineup":"Explore more "+categories[p.group].toLowerCase();
   el("departmentGuide").innerHTML='<div class="guideWrap"><h2>'+html(title)+'</h2><div class="'+(p.group==="shoe"?"shoeEdit":"pickGrid")+'">'+
-    alternatives.map(item=>pick(item)).join("")+'</div></div>';
+    alternatives.map(item=>pick(item,undefined,true)).join("")+'</div></div>';
 }
 function renderCarousel(p,img) {
   const names=el("taskNav"), track=el("sliderTrack");
@@ -297,16 +300,24 @@ function access() {
   const launch=ready && Boolean(account) && (!sync.restoreOnSync || !navigator.onLine || sync.record.updatedAt || sync.lastError);
   const allowBrowse=Boolean(launch || (STATE_SYNC_GUEST_TEST && ready && !account));
   const wasOpen=!storefront.hidden, wasFormOpen=!form.hidden;
+  const waitingForSignIn=ready && !account;
+  const collapsed=waitingForSignIn && !loginOpen;
+  el("walletLogin").dataset.expanded=String(!collapsed);
+  el("authLauncher").setAttribute("aria-expanded",String(!collapsed));
+  el("authLauncher").hidden=!collapsed;
+  el("authPane").hidden=collapsed;
+  el("authBack").hidden=!waitingForSignIn;
   storefront.hidden=!allowBrowse;
   storefront.inert=!allowBrowse;
   el("accessScreen").hidden=allowBrowse;
-  form.hidden=!ready||Boolean(account);
+  form.hidden=!waitingForSignIn||collapsed;
   if(!allowBrowse) {
     const message=!ready?"Checking your session…":account?"Restoring your shopping session…":
       authNotice||(!navigator.onLine?"Connect to the internet to sign in.":!sync.client?"Sign-in is unavailable on this deployment.":"");
     setText("authStatus",message);
     for(const control of form.querySelectorAll("button")) control.disabled=signingIn||sync.signingOut||!navigator.onLine||!sync.client;
-    if(wasOpen || !wasFormOpen&&!form.hidden) form.elements.namedItem("email").focus({preventScroll:true});
+    if(wasOpen && collapsed) el("authLauncher").focus({preventScroll:true});
+    else if(!wasFormOpen&&!form.hidden) form.elements.namedItem("email").focus({preventScroll:true});
   } else if(!wasOpen && !STATE_SYNC_GUEST_TEST) {
     if(ready) scrollToAnchor(s().nav.anchor,s().nav.offset);
     focus(el("productTitle")||el("syncToggle"));
@@ -375,6 +386,7 @@ sync.addEventListener("change",event=>{
     ready=false;
     for(const id of ["cartDialog","checkoutDialog","shortlistDialog","syncDialog","commandSearch"]) if(el(id).open) el(id).close();
     if(!el("shopChat").hidden) el("shopChatClose").click();
+    if(!el("shopChatMenu").hidden) el("shopChatToggle").click();
     el("shopChatLog").replaceChildren();
     el("shopChatInput").value="";
   }
@@ -491,6 +503,18 @@ el("checkoutContent").addEventListener("change",e=>{
 });
 el("largeText").addEventListener("change",e=>sync.change({appearance:e.target.checked},"Display preference updated"));
 const credentials=el("authForm"), codeInput=el("emailCode"), passwordInput=credentials.elements.namedItem("password");
+el("authLauncher").addEventListener("click",()=>{
+  loginOpen=true;
+  access();
+});
+function collapseSignIn() {
+  if(signingIn) return;
+  loginOpen=false;
+  showAuthMode(false);
+  el("authLauncher").focus({preventScroll:true});
+}
+el("authBack").addEventListener("click",collapseSignIn);
+el("authPane").addEventListener("keydown",event=>{if(event.key==="Escape"&&!sync.account) collapseSignIn();});
 function showAuthMode(enabled) {
   codeMode=enabled;
   codeEmail="";
@@ -534,7 +558,10 @@ credentials.addEventListener("submit",async e=>{
   authNotice=codeMode?(codeEmail?"Verifying code…":"Sending a sign-in code…"):register?"Creating your account…":"Signing in…";
   if(!matchMedia("(prefers-reduced-motion: reduce)").matches) {
     for(const field of form.querySelectorAll(".credential-field:not([hidden])")) {
-      field.animate([{ transform:"translateY(2px)", opacity:.72 },{transform:"translateY(0)",opacity:1}],240);
+      field.classList.remove("credential-sending");
+      void field.offsetWidth;
+      field.classList.add("credential-sending");
+      field.addEventListener("animationend",()=>field.classList.remove("credential-sending"),{once:true});
     }
   }
   access();
@@ -618,6 +645,7 @@ document.addEventListener("click",async event=>{
   else if(d.action==="sync-now") sync.schedule(0);
   else if(d.action==="logout") {
     authNotice="Signing out…";
+    loginOpen=false;
     try {await sync.signOut();authNotice="Signed out.";}
     catch(error){authNotice=error.message;}
     finally {access();}

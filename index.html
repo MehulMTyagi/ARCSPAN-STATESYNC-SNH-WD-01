@@ -25,15 +25,16 @@
     </filter></defs>
   </svg>
   <main id="accessScreen" class="access-screen" aria-labelledby="accessTitle">
-    <div class="access-layout wallet-login">
-    <section class="access-card">
-      <div class="access-brand">Switchyard<span>.</span></div>
+    <div class="access-layout wallet-login" id="walletLogin" data-expanded="true">
+    <button type="button" id="authLauncher" aria-controls="authPane" aria-expanded="false" hidden>Sign in</button>
+    <section class="access-card" id="authPane">
+      <div class="wallet-top"><div class="access-brand">Switchyard<span>.</span></div><button type="button" id="authBack" aria-label="Close sign-in form" hidden>×</button></div>
       <h1 id="accessTitle">Sign in to Switchyard</h1>
       <p>Use the same email on any device to pick up where you left off.</p>
       <p id="authStatus" role="status">Checking your session…</p>
       <form id="authForm" class="auth" hidden>
-        <label class="credential-field">Email <input name="email" type="email" autocomplete="username" required></label>
-        <label class="credential-field" id="passwordField">Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <label class="credential-field">Email <input name="email" type="email" autocomplete="username" placeholder="you@example.com" required></label>
+        <label class="credential-field" id="passwordField">Password <input name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required></label>
         <button type="submit" value="login" class="primary access-submit">Sign in <span aria-hidden="true">→</span></button>
         <p class="access-register"><button type="button" id="emailCodeMode" aria-pressed="false">Use a sign-in code</button> <button type="submit" id="registerAction" value="register">Create account</button></p>
         <div id="emailCodeField" hidden>
@@ -60,8 +61,8 @@
       </form>
       <div class="header-links">
         <button type="button" id="commandOpen" class="basketButton" aria-haspopup="dialog" aria-controls="commandSearch" data-tooltip="Open product search" aria-label="Open command search"><kbd>Ctrl K</kbd><img src="/img/search.png" width="16" height="16" alt=""></button>
-        <button id="syncToggle" class="basketButton" data-action="sync" aria-haspopup="dialog" aria-controls="syncDialog"><span id="syncIndicator" aria-hidden="true"></span>StateSync</button>
-        <button id="cartToggle" class="basketButton" data-action="cart">Cart (0)</button>
+        <button id="syncToggle" data-tooltip="View session and devices" class="basketButton" data-action="sync" aria-haspopup="dialog" aria-controls="syncDialog"><span id="syncIndicator" aria-hidden="true"></span>StateSync</button>
+        <button id="cartToggle" data-tooltip="View items in your cart" class="basketButton" data-action="cart">Cart (0)</button>
         <button type="button" class="limitedOffer" data-action="store-picks">Store picks</button>
       </div>
     </div>
@@ -142,10 +143,15 @@
   </main>
 
   <dialog class="panel commerce-panel command-panel" id="commandSearch" aria-labelledby="commandTitle">
-    <div class="section-bar"><h2 id="commandTitle">Search Switchyard</h2><button type="button" data-close="commandSearch">Close</button></div>
-    <label class="command-field" for="commandQuery">Find a product
-      <input id="commandQuery" type="search" role="combobox" aria-expanded="true" aria-controls="commandResults" autocomplete="off" placeholder="Try Air Force or Travel Pack">
-    </label>
+    <h2 id="commandTitle" class="visually-hidden">Search Switchyard</h2>
+    <div class="command-entry">
+      <img src="/img/search.png" width="19" height="19" alt="">
+      <label class="command-field" for="commandQuery"><span class="visually-hidden">Find a product</span>
+        <input id="commandQuery" type="search" role="combobox" aria-expanded="true" aria-controls="commandResults" autocomplete="off" placeholder="Search Switchyard…">
+      </label>
+      <button type="button" data-close="commandSearch" aria-label="Close search">Esc</button>
+    </div>
+    <p class="command-group" aria-hidden="true">Products</p>
     <div id="commandResults" role="listbox" aria-label="Product suggestions"></div>
     <p class="command-shortcuts"><kbd>↑</kbd> <kbd>↓</kbd> Navigate <kbd>Enter</kbd> Select <kbd>Esc</kbd> Close</p>
   </dialog>
@@ -246,7 +252,11 @@
     </footer>
     <div class="chat-dock">
     <div class="chat-gooey" aria-hidden="true"><i></i><i></i></div>
-    <button type="button" id="shopChatToggle" data-tooltip="Ask the shopping assistant" aria-label="Shopping chat" aria-controls="shopChat" aria-expanded="false">
+    <div id="shopChatMenu" class="chat-menu" role="group" aria-label="Shopping assistant actions" hidden>
+      <button type="button" id="shopChatOpen">Open shopping chat</button>
+      <button type="button" data-chat-start="Laptops under ₹70,000">Find laptops under ₹70,000</button>
+    </div>
+    <button type="button" id="shopChatToggle" data-tooltip="Ask the shopping assistant" aria-label="Shopping chat" aria-controls="shopChatMenu" aria-expanded="false">
         <span class="shopChatGlyph" aria-hidden="true"></span>
     </button>
     </div>

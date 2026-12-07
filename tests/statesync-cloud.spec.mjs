@@ -5,10 +5,15 @@ const otherEmail=process.env.STATESYNC_TEST_OTHER_EMAIL, otherPassword=process.e
 test.skip(!email||!password||!otherEmail||!otherPassword,"Real Supabase test account credentials are required.");
 test.setTimeout(120000);
 async function signIn(page,emailAddress=email,pass=password) {
+  const launcher=page.locator("#authLauncher");
+  await expect(launcher).toBeVisible();
+  await launcher.click();
   await expect(page.getByRole("heading",{name:"Sign in to Switchyard"})).toBeVisible();
   await expect(page.locator("#storefront")).toBeHidden();
   await page.keyboard.press("Escape");
+  await expect(launcher).toBeFocused();
   await expect(page.locator("#storefront")).toBeHidden();
+  await launcher.click();
   await page.getByLabel("Email",{exact:true}).fill(emailAddress);
   await page.getByLabel("Password",{exact:true}).fill(pass);
   await page.getByRole("button",{name:"Sign in",exact:true}).click();
@@ -166,6 +171,7 @@ test("email code entry uses the sign-in and verification endpoints",async({page}
   });
   const address="shopper@example.com";
   await page.goto("/");
+  await page.locator("#authLauncher").click();
   await page.getByRole("button",{name:"Use a sign-in code"}).click();
   await page.getByLabel("Email",{exact:true}).fill(address);
   await page.getByRole("button",{name:"Send code",exact:true}).click();

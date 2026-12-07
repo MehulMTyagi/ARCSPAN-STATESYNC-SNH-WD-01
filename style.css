@@ -1140,3 +1140,113 @@ body{color:#111}
   .smooth-caret,.chat-gooey i,.departmentGuide .storePick,.departmentGuide .pickMedia img,.pick-arrow,
   :where(.purchase-actions,.commerce-panel,.access-card) button { transition: none; }
 }
+
+.visually-hidden { position:absolute; overflow:hidden; width:1px; height:1px; margin:-1px; clip-path:inset(50%); white-space:nowrap; }
+.wallet-login {
+  width:min(100%, 362px);
+  border-radius:23px;
+  animation:none;
+  transition:width 340ms cubic-bezier(.2,.76,.28,1),border-radius 260ms ease,box-shadow 280ms ease;
+}
+.wallet-login[data-expanded="false"] {
+  width:112px;
+  border-radius:999px;
+  border-color:#d3ddd2;
+  box-shadow:0 8px 25px #162c1921;
+}
+#authLauncher {
+  display:block; width:100%; min-height:46px; padding:.6rem .85rem; border:none;
+  background:#fff; color:#1b3022; border-radius:inherit; font-weight:800;
+}
+#authLauncher:hover,#authLauncher:focus-visible { background:#edf7ec; }
+.wallet-top { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; }
+.wallet-login .access-brand { margin:0; font-size:1.12rem; }
+#authBack { width:30px; aspect-ratio:1; padding:0; border:0; border-radius:100%; background:#e8efe7; color:#203728; font-size:1.25rem; }
+.wallet-login[data-expanded="true"] #authPane { animation: wallet-open 330ms cubic-bezier(.2,.76,.28,1) both; }
+.wallet-login .access-card { padding:clamp(17px,5vw,24px); }
+.wallet-login .access-card h1 { font-size:clamp(1.38rem,5vw,1.6rem); text-align:center; }
+.wallet-login .access-card>p { text-align:center; font-size:.88rem; }
+.wallet-login .credential-field {
+  position:relative; overflow:hidden; padding:5px 0 0; background:transparent;
+  border:0; border-radius:0; border-bottom:1px solid #c5d1c2;
+}
+.wallet-login .credential-field:focus-within { background:transparent; border-bottom:2px solid #286245; }
+.wallet-login .credential-field:has(input:focus-visible) { outline:none; }
+.wallet-login .credential-field input { min-height:39px; font-size:1.1rem; font-weight:650; }
+.wallet-login .credential-field input::placeholder { color:#627266; opacity:1; font-weight:400; }
+.credential-sending { animation:credential-cue 300ms both; }
+.credential-sending::after {
+  content:""; position:absolute; z-index:1; inset:12% 0 0; pointer-events:none;
+  background:radial-gradient(circle,#55a16a 0 1px,transparent 2px) 0 0/12px 11px;
+  mask-image:linear-gradient(110deg,transparent 20%,#000 50%,transparent 88%);
+  animation:credential-particles 300ms both;
+}
+@keyframes credential-cue { 0%,100% { opacity:1; } 45% { opacity:.77; } }
+@keyframes credential-particles { from { opacity:0; transform:translateX(-30px); } 50% { opacity:.42; } to { opacity:0; transform:translateX(65px); } }
+.wallet-login .access-submit { justify-content:center; gap:.5rem; min-height:43px; }
+.wallet-login .access-register { font-size:.81rem; }
+.code-input { overflow:hidden; }
+.code-display { display:flex; justify-content:center; gap:0; border-bottom:1px solid #c3d3c4; padding-block:2px; }
+.code-display span { display:grid; width:15%; min-height:39px; background:none; border:0; border-radius:0; font-size:1.55rem; }
+.code-display span:nth-child(3) { margin-right:6px; }
+.code-display span:empty::before { content:"0"; color:#819287; }
+.code-input:focus-within .code-display span[data-active] { outline:none; box-shadow:inset 0 -2px #226242; }
+@supports (transition-timing-function: linear(0,1)) {
+  .smooth-caret { transition-timing-function:linear(0,.36,.73,.97,1.07,1.065,1.022,.998,1); transition-duration:175ms; }
+}
+
+#commandSearch { padding:8px; border-color:#dce4da; border-radius:15px; background:#f8faf7; }
+#commandSearch > :not(.section-bar) { margin-inline:0; }
+.command-entry { display:grid; grid-template-columns:20px minmax(0,1fr) auto; gap:8px; align-items:center; padding:3px 6px; border:1px solid #dee7dd; border-radius:9px; background:#fff; }
+.command-entry img { opacity:.85; filter:brightness(.42); }
+.command-entry .command-field { margin:0; }
+.command-entry .command-field input { border:0; background:transparent; padding-inline:2px; }
+.command-entry .command-field input:focus-visible { outline:2px solid #42845f; outline-offset:-2px; }
+.command-entry button { padding:.22rem .42rem; border-color:#d3dfd2; background:#eef2ee; color:#425c49; font-size:.71rem; }
+.command-group { margin:8px 0 3px; padding-inline:8px; color:#455b4a; font-size:.75rem; }
+#commandResults { gap:2px; }
+#commandResults button { min-height:34px; }
+.command-shortcuts { margin:7px 0 0; padding:6px 8px 2px; }
+
+.chat-dock:has(#shopChatMenu:not([hidden])) { z-index:12; }
+.chat-menu {
+  position:absolute; bottom:calc(100% + 9px); right:1px;
+  width:min(222px,calc(100vw - 32px)); padding:5px;
+  border:1px solid #456b55; border-radius:13px;
+  background:#121c16; color:#f5fcf7; box-shadow:0 15px 40px #101d1666;
+  transform-origin:bottom right; animation:shop-menu-open 250ms cubic-bezier(.2,.82,.24,1) both;
+}
+@keyframes shop-menu-open { from { opacity:0; transform:translateY(9px) scale(.84); } to { opacity:1; transform:none; } }
+.chat-menu button { display:block; width:100%; border:0; border-radius:8px; background:transparent; color:inherit; text-align:left; font-size:.83rem; }
+.chat-menu button:is(:hover,:focus-visible) { background:#284334; }
+.chat-dock:has(#shopChatMenu:not([hidden])) .chat-gooey i:first-child { transform:translate(-8px,-16px) scale(.87); }
+.chat-dock:has(#shopChatMenu:not([hidden])) .chat-gooey i:last-child { transform:translate(1px,-23px) scale(.72); }
+
+#interactionTooltip::after { left:var(--tip-x,50%); }
+#interactionTooltip:not([hidden]) { animation:tooltip-open 140ms ease both; }
+@keyframes tooltip-open { from { opacity:0; transform:translateY(3px) scale(.96); } to { opacity:1; transform:none; } }
+.departmentGuide .pick-arrow.interactive-arrow i { display:block; position:relative; width:9px; height:9px; border-top:1.5px solid currentColor; border-right:1.5px solid currentColor; transform:translate(-1px,1px); transition:transform 270ms ease; }
+.interactive-arrow i::after { content:""; position:absolute; width:12px; height:1.5px; right:-1px; top:-1px; background:currentColor; transform:rotate(-45deg) scaleX(0); transform-origin:right; transition:transform 260ms ease; }
+.storePick:is(:hover,:focus-visible) .interactive-arrow i { transform:translate(1px,-1px); }
+.storePick:is(:hover,:focus-visible) .interactive-arrow i::after { transform:rotate(-45deg) scaleX(1); }
+
+.expandable-pick { overflow:hidden; border:1px solid #cbd8ca; border-radius:12px; background:#fff; }
+.departmentGuide .expandable-pick .storePick { display:grid; width:100%; border:0; border-radius:0; }
+.departmentGuide .expandable-pick .storePick:hover { transform:none; }
+.expandable-pick details { padding:0 13px; border-top:1px solid #dfebdd; }
+.expandable-pick summary { color:#234e37; font-size:.86rem; }
+.expandable-pick .spec-list,.expandable-price { font-size:.86rem; }
+.expandable-price { margin-block:8px; color:#193f2b; font-weight:800; }
+@supports (interpolate-size: allow-keywords) {
+  .expandable-pick details { interpolate-size:allow-keywords; }
+  .expandable-pick ::details-content { block-size:0; overflow:clip; opacity:0; transition:block-size 240ms ease,opacity 200ms ease,content-visibility 240ms allow-discrete; }
+  .expandable-pick [open]::details-content { block-size:auto; opacity:1; }
+}
+#productHighlights .feature.feature-in-view { animation-name:feature-grid-enter; }
+@keyframes feature-grid-enter { from { opacity:.12; transform:translateY(19px) scale(.96); clip-path:inset(8% 0 0 round 12px); } to { opacity:1; transform:none; clip-path:inset(0 round 12px); } }
+
+@media(prefers-reduced-motion:reduce) {
+  .wallet-login,.interactive-arrow i,.interactive-arrow i::after,.expandable-pick ::details-content { transition:none; }
+  .wallet-login[data-expanded="true"] #authPane,.chat-menu,#interactionTooltip:not([hidden]),
+  #productHighlights .feature.feature-in-view,.credential-sending,.credential-sending::after { animation:none; }
+}

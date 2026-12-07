@@ -103,13 +103,16 @@ export function mountTooltips(scope: HTMLElement) {
   if (!tooltip) return;
   let trigger: HTMLElement | null = null;
   const show = (target: HTMLElement) => {
+    if(trigger&&trigger!==target) trigger.removeAttribute("aria-describedby");
     trigger = target;
     tooltip.textContent = target.dataset.tooltip ?? "";
     tooltip.hidden = false;
     target.setAttribute("aria-describedby",tooltip.id);
     const bounds = target.getBoundingClientRect();
     const width = tooltip.offsetWidth;
-    tooltip.style.left = Math.max(8, Math.min(innerWidth-width-8, bounds.left+(bounds.width-width)/2)) + "px";
+    const left = Math.max(8, Math.min(innerWidth-width-8, bounds.left+(bounds.width-width)/2));
+    tooltip.style.left = left + "px";
+    tooltip.style.setProperty("--tip-x", Math.max(8,Math.min(width-8,bounds.left+bounds.width/2-left))+"px");
     tooltip.style.top = (bounds.top > 60 ? bounds.top-tooltip.offsetHeight-9 : bounds.bottom+9) + "px";
     tooltip.dataset.below = String(bounds.top <= 60);
   };

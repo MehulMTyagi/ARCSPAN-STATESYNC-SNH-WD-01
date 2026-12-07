@@ -146,6 +146,8 @@ test("original storefront carousel and catalog chat work without changing the la
   await expect(page.locator("#taskNav button").nth(1)).toHaveAttribute("aria-pressed","true");
   const title=await page.locator("#productTitle").textContent();
   await page.getByRole("button",{name:"Shopping chat",exact:true}).click();
+  await expect(page.locator("#shopChatMenu")).toBeVisible();
+  await page.getByRole("button",{name:"Open shopping chat",exact:true}).click();
   await expect(page.locator("#shopChat")).toBeVisible();
   await page.locator("#shopChatInput").fill("What is the price of the ASUS Zenbook 14 OLED?");
   await page.locator("#shopChatInput").press("Enter");
@@ -193,8 +195,13 @@ test("command search navigates by keyboard and the chat shortcut fills the compo
   await expect(search).toBeHidden();
   await expect(page.locator("#detailTitle")).toHaveText("Blazer");
   await expect(page.locator("#productHighlights .feature")).toHaveCount(4);
+  const recommendation=page.locator("#departmentGuide .expandable-pick").first();
+  await recommendation.locator("summary").click();
+  await expect(recommendation.locator("details")).toHaveAttribute("open","");
+  await expect(recommendation.locator("details dl")).toBeVisible();
+  await expect(page.locator("#detailTitle")).toHaveText("Blazer");
   await page.getByRole("button",{name:"Shopping chat",exact:true}).click();
-  await page.getByRole("button",{name:"Laptops under ₹70,000",exact:true}).click();
+  await page.locator("#shopChatMenu [data-chat-start]").click();
   await expect(page.locator("#shopChatInput")).toHaveValue("Laptops under ₹70,000");
   await page.locator("#shopChatInput").press("Enter");
   await expect(page.locator("#shopChatLog")).toContainText("From the demo catalog");

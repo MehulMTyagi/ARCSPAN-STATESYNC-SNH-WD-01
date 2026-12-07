@@ -58,6 +58,7 @@ export function catalogReply(text,{items,current,categories,money,facts}) {
 
 export function mountShoppingChat(catalog) {
   const panel=document.getElementById("shopChat"), toggle=document.getElementById("shopChatToggle");
+  const menu=document.getElementById("shopChatMenu");
   const close=document.getElementById("shopChatClose"), input=document.getElementById("shopChatInput");
   const log=document.getElementById("shopChatLog"), mode=document.getElementById("shopChatMode");
   mode.textContent="Catalog assistant";
@@ -86,6 +87,7 @@ export function mountShoppingChat(catalog) {
     log.scrollTop=log.scrollHeight;
   }
   function setOpen(open) {
+    menu.hidden=true;
     panel.hidden=!open;
     toggle.hidden=open;
     toggle.setAttribute("aria-expanded",String(open));
@@ -93,7 +95,24 @@ export function mountShoppingChat(catalog) {
     if(!log.childElementCount) message("Ask me about products, prices, or specs in the Switchyard catalog.","Switchyard");
     input.focus();
   }
-  toggle.addEventListener("click",()=>setOpen(true));
+  function setMenu(open,{focus=false}={}) {
+    menu.hidden=!open;
+    toggle.setAttribute("aria-expanded",String(open));
+    if(focus) (open?menu.querySelector("button"):toggle).focus();
+  }
+  toggle.addEventListener("click",()=>setMenu(menu.hidden,{focus:true}));
+  document.getElementById("shopChatOpen").addEventListener("click",()=>setOpen(true));
+  menu.querySelectorAll("[data-chat-start]").forEach(action=>action.addEventListener("click",()=>{
+    setOpen(true);
+    input.value=action.dataset.chatStart;
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+  }));
+  menu.addEventListener("keydown",event=>{
+    if(event.key==="Escape") {event.preventDefault();setMenu(false,{focus:true});}
+  });
+  document.addEventListener("pointerdown",event=>{
+    if(!menu.hidden&&!menu.contains(event.target)&&!toggle.contains(event.target)) setMenu(false);
+  });
   close.addEventListener("click",()=>setOpen(false));
   panel.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();setOpen(false);}});
   panel.querySelectorAll("[data-ask]").forEach(button=>button.addEventListener("click",()=>{
