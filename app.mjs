@@ -202,7 +202,10 @@ function renderCompare(state) {
 }
 function renderCart() {
   const list=cartLines(s());
-  el("cartToggle").textContent="Cart ("+list.reduce((sum,item)=>sum+item.quantity,0)+")";
+  const quantity=list.reduce((sum,item)=>sum+item.quantity,0);
+  const cartToggle=el("cartToggle");
+  cartToggle.dataset.quantity=String(quantity);
+  cartToggle.setAttribute("aria-label","Cart ("+quantity+")");
   if(!el("cartItems").contains(document.activeElement)) el("cartItems").innerHTML=list.map(({key,quantity,product,color,size})=>{
     const variant=[product.colorLabels?.[color]||product.colors?.[color],size&&[product.sizeSystem,size].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
     return '<article class="cart-row"><div class="cart-image"><img alt="" src="'+html(path(product.variants?.[color]||product.img))+'"></div>'+

@@ -46,7 +46,8 @@ test("refresh restores results, filters, search draft, product variant, comparis
   await page.getByRole("button",{name:"Specifications",exact:true}).click();
   await page.getByRole("button",{name:"Add to comparison"}).click();
   await page.getByRole("button",{name:"Add to cart"}).click();
-  await expect(page.locator("#cartToggle")).toHaveText("Cart (2)");
+  await expect(page.locator("#cartToggle")).toHaveAccessibleName("Cart (2)");
+  await expect(page.locator("#cartToggle")).toHaveAttribute("data-quantity","2");
   await page.locator("#specs").scrollIntoViewIfNeeded();
   await page.waitForTimeout(450);
   await page.getByRole("searchbox").fill("unfinished draft");
@@ -58,13 +59,13 @@ test("refresh restores results, filters, search draft, product variant, comparis
   await expect(page.getByRole("button",{name:"Remove comparison",exact:true})).toBeVisible();
   await expect(page.getByRole("button",{name:"Back to results",exact:true})).toHaveCount(0);
   await expect(page.locator("#specificationPanel")).toBeVisible();
-  await expect(page.locator("#cartToggle")).toHaveText("Cart (2)");
+  await expect(page.locator("#cartToggle")).toHaveAccessibleName("Cart (2)");
   await beginReview(page,true);
   await expect(page.locator("#checkoutContent")).toContainText("Pickup preview");
   await page.getByRole("button",{name:"Complete demo order"}).click();
   await expect(page.locator("#checkoutContent")).toContainText("Demo order complete.");
   await page.reload();
-  await expect(page.locator("#cartToggle")).toHaveText("Cart (0)");
+  await expect(page.locator("#cartToggle")).toHaveAccessibleName("Cart (0)");
   await expect(page.locator("#checkoutDialog")).toBeHidden();
 });
 test("persistent browser can reopen offline and continue a cached shopping session",async({baseURL})=>{
@@ -90,9 +91,9 @@ test("persistent browser can reopen offline and continue a cached shopping sessi
     await expect(page.locator("#connection")).toContainText("Offline");
     await expect(page.locator("#productTitle")).toHaveText("Travel Pack 4 28L");
     await page.getByRole("button",{name:"Add to cart"}).click();
-    await expect(page.locator("#cartToggle")).toHaveText("Cart (1)");
+    await expect(page.locator("#cartToggle")).toHaveAccessibleName("Cart (1)");
     await page.reload();
-    await expect(page.locator("#cartToggle")).toHaveText("Cart (1)");
+    await expect(page.locator("#cartToggle")).toHaveAccessibleName("Cart (1)");
   } finally {await context.close();await rm(root,{recursive:true,force:true,maxRetries:8,retryDelay:150});}
 });
 

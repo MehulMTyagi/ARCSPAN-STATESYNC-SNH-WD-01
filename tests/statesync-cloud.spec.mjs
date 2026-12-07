@@ -163,7 +163,7 @@ test("real Supabase restores between desktop and mobile, reconciles offline cart
     await a.getByRole("button",{name:"Sign out",exact:true}).click();
     await expect(a.getByRole("button",{name:"Sign in",exact:true})).toBeVisible();
     await signIn(a,otherEmail,otherPassword);
-    await expect(a.locator("#cartToggle")).toHaveText("Cart (0)");
+    await expect(a.locator("#cartToggle")).toHaveAccessibleName("Cart (0)");
   } finally {await desktop.close();await mobile.close();await edge?.close();}
 });
 

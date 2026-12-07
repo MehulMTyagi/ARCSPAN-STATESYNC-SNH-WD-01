@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: "Arcspan | StateSync Shopping",
   description: "Shop Arcspan and resume your shopping session across devices with StateSync.",
 };
-export const viewport: Viewport = { themeColor: "#290044" };
+export const viewport: Viewport = { themeColor: "#23001E" };
 
 export default function Layout({ children }: { children: ReactNode }) {
   return <html lang="en"><body>{children}</body></html>;
