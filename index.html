@@ -56,11 +56,11 @@
     <div class="navTop">
       <button class="shopHome" data-route="home" aria-label="Switchyard home">Switchyard</button>
       <form id="searchForm" class="search" role="search">
-        <input id="searchInput" class="searchInput" type="search" aria-label="Search products" placeholder="Search products..." maxlength="160">
+        <input id="searchInput" class="searchInput" type="search" aria-haspopup="dialog" aria-controls="commandSearch" aria-keyshortcuts="Control+K Meta+K" data-tooltip="Open product search" aria-label="Search products" placeholder="Search products..." maxlength="160">
         <button type="submit" class="searchSubmit" aria-label="Search"><img src="/img/search.png" width="20" height="20" alt=""></button>
+        <kbd id="commandShortcut" aria-hidden="true">Ctrl K</kbd>
       </form>
       <div class="header-links">
-        <button type="button" id="commandOpen" class="basketButton" aria-haspopup="dialog" aria-controls="commandSearch" data-tooltip="Open product search" aria-label="Open command search"><kbd>Ctrl K</kbd><img src="/img/search.png" width="16" height="16" alt=""></button>
         <button id="syncToggle" data-tooltip="View session and devices" class="basketButton" data-action="sync" aria-haspopup="dialog" aria-controls="syncDialog"><span id="syncIndicator" aria-hidden="true"></span>StateSync</button>
         <button id="cartToggle" data-tooltip="View items in your cart" class="basketButton" data-action="cart">Cart (0)</button>
         <button type="button" class="limitedOffer" data-action="store-picks">Store picks</button>
@@ -253,10 +253,10 @@
     <div class="chat-dock">
     <div class="chat-gooey" aria-hidden="true"><i></i><i></i></div>
     <div id="shopChatMenu" class="chat-menu" role="group" aria-label="Shopping assistant actions" hidden>
-      <button type="button" id="shopChatOpen">Open shopping chat</button>
-      <button type="button" data-chat-start="Laptops under ₹70,000">Find laptops under ₹70,000</button>
+      <button type="button" id="shopChatOpen"><span aria-hidden="true">↗</span> Open shopping chat</button>
+      <button type="button" data-chat-start="Laptops under ₹70,000"><span aria-hidden="true">↗</span> Find laptops under ₹70,000</button>
     </div>
-    <button type="button" id="shopChatToggle" data-tooltip="Ask the shopping assistant" aria-label="Shopping chat" aria-controls="shopChatMenu" aria-expanded="false">
+    <button type="button" id="shopChatToggle" aria-label="Shopping chat" aria-controls="shopChatMenu" aria-expanded="false">
         <span class="shopChatGlyph" aria-hidden="true"></span>
     </button>
     </div>

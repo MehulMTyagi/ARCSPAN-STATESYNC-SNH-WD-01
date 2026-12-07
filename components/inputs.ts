@@ -80,3 +80,56 @@ export function mountCodeDisplay(input: HTMLInputElement, display: HTMLElement) 
   input.addEventListener("input",render);
   render();
 }
+
+/** Disperse only the visible email glyphs. The input value remains available to the form. */
+export async function vanishEmail(input: HTMLInputElement) {
+  if (!input.value || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d", {willReadFrequently:true});
+  const bounds = input.getBoundingClientRect();
+  if (!context || bounds.width < 1 || bounds.height < 1) return;
+  const style = getComputedStyle(input);
+  canvas.width = Math.ceil(bounds.width);
+  canvas.height = Math.ceil(bounds.height);
+  canvas.className = "email-particles";
+  canvas.setAttribute("aria-hidden","true");
+  context.font = style.font || [style.fontWeight,style.fontSize,style.fontFamily].join(" ");
+  context.textBaseline = "middle";
+  context.fillStyle = style.color;
+  context.fillText(input.value, (parseFloat(style.paddingLeft)||0)-input.scrollLeft, canvas.height/2);
+  const {data} = context.getImageData(0,0,canvas.width,canvas.height);
+  const dots = [];
+  for(let y=0;y<canvas.height;y+=2) {
+    for(let x=0;x<canvas.width;x+=2) {
+      if(data[(y*canvas.width+x)*4+3]>90) {
+        dots.push({x,y,dx:15+Math.random()*36,dy:(Math.random()-.5)*50});
+      }
+    }
+  }
+  if(!dots.length) return;
+  input.after(canvas);
+  input.classList.add("email-vanishing");
+  const started = performance.now();
+  await new Promise<void>(resolve=>{
+    function draw(now: number) {
+      const step=Math.min(1,(now-started)/430);
+      context!.clearRect(0,0,canvas.width,canvas.height);
+      for(const dot of dots) {
+        const progress=Math.min(1,Math.max(0,step*1.6-dot.x/canvas.width*.6));
+        context!.globalAlpha=1-progress;
+        context!.fillRect(dot.x+dot.dx*progress,dot.y+dot.dy*progress,1.5,1.5);
+      }
+      if(step<1) frame=requestAnimationFrame(draw);
+      else finish();
+    }
+    function finish() {
+      clearTimeout(deadline);
+      cancelAnimationFrame(frame);
+      resolve();
+    }
+    const deadline=window.setTimeout(finish,480);
+    let frame=requestAnimationFrame(draw);
+  });
+  canvas.remove();
+  input.classList.remove("email-vanishing");
+}

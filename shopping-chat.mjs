@@ -61,6 +61,9 @@ export function mountShoppingChat(catalog) {
   const menu=document.getElementById("shopChatMenu");
   const close=document.getElementById("shopChatClose"), input=document.getElementById("shopChatInput");
   const log=document.getElementById("shopChatLog"), mode=document.getElementById("shopChatMode");
+  const dock=toggle.closest(".chat-dock");
+  let pinned=false;
+  let closeTimer;
   mode.textContent="Catalog assistant";
   mode.hidden=false;
   function message(text,role,picks=[]) {
@@ -87,7 +90,8 @@ export function mountShoppingChat(catalog) {
     log.scrollTop=log.scrollHeight;
   }
   function setOpen(open) {
-    menu.hidden=true;
+    pinned=false;
+    setMenu(false);
     panel.hidden=!open;
     toggle.hidden=open;
     toggle.setAttribute("aria-expanded",String(open));
@@ -96,18 +100,34 @@ export function mountShoppingChat(catalog) {
     input.focus();
   }
   function setMenu(open,{focus=false}={}) {
+    clearTimeout(closeTimer);
     menu.hidden=!open;
+    if(!open) pinned=false;
     toggle.setAttribute("aria-expanded",String(open));
     if(focus) (open?menu.querySelector("button"):toggle).focus();
   }
-  toggle.addEventListener("click",()=>setMenu(menu.hidden,{focus:true}));
+  dock.addEventListener("pointerenter",event=>{
+    if(event.pointerType==="mouse" && panel.hidden && !document.getElementById("storefront").inert) setMenu(true);
+  });
+  dock.addEventListener("pointerleave",event=>{
+    if(event.pointerType==="mouse" && !pinned && !menu.contains(document.activeElement)) {
+      closeTimer=setTimeout(()=>setMenu(false),140);
+    }
+  });
+  toggle.addEventListener("click",()=>{
+    if(pinned) setMenu(false,{focus:true});
+    else {
+      pinned=true;
+      setMenu(true,{focus:true});
+    }
+  });
   document.getElementById("shopChatOpen").addEventListener("click",()=>setOpen(true));
   menu.querySelectorAll("[data-chat-start]").forEach(action=>action.addEventListener("click",()=>{
     setOpen(true);
     input.value=action.dataset.chatStart;
     input.dispatchEvent(new Event("input",{bubbles:true}));
   }));
-  menu.addEventListener("keydown",event=>{
+  dock.addEventListener("keydown",event=>{
     if(event.key==="Escape") {event.preventDefault();setMenu(false,{focus:true});}
   });
   document.addEventListener("pointerdown",event=>{
@@ -130,4 +150,8 @@ export function mountShoppingChat(catalog) {
     message(reply.text,"Switchyard",reply.picks);
     input.focus();
   });
+  return ()=>{
+    pinned=false;
+    setMenu(false);
+  };
 }

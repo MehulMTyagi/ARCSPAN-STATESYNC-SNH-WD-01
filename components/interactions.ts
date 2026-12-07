@@ -6,9 +6,10 @@ export function mountCommandSearch(products: Iterable<CatalogItem>, browse: (que
   const dialog = byId<HTMLDialogElement>("commandSearch");
   const field = byId<HTMLInputElement>("commandQuery");
   const list = byId("commandResults");
-  const open = byId<HTMLButtonElement>("commandOpen");
+  const open = byId<HTMLInputElement>("searchInput");
   if (!dialog || !field || !list || !open) return;
   const catalog = [...products];
+  if (/Mac|iPhone|iPad/.test(navigator.platform)) byId("commandShortcut")!.textContent="⌘ K";
   let rows: HTMLButtonElement[] = [];
   let activeIndex = 0;
 
@@ -51,20 +52,25 @@ export function mountCommandSearch(products: Iterable<CatalogItem>, browse: (que
   }
 
   function show() {
-    if (dialog!.open || byId("storefront")?.inert) return;
-    field!.value = byId<HTMLInputElement>("searchInput")?.value ?? "";
+    if (document.querySelector("dialog[open]") || byId("storefront")?.inert) return;
+    field!.value = open!.value;
     const origin = byId("searchForm")?.getBoundingClientRect();
+    if (origin) {
+      const width = Math.min(420, innerWidth - 24, Math.max(300, origin.width + 44));
+      const left = Math.min(innerWidth - width - 12, Math.max(12, origin.left));
+      dialog!.style.setProperty("--search-width", width + "px");
+      dialog!.style.setProperty("--search-left", left + "px");
+      dialog!.style.setProperty("--search-top", Math.min(Math.max(12, origin.top), Math.max(12, innerHeight - 350)) + "px");
+    }
     dialog!.showModal();
     render();
     field!.focus();
     if (origin?.width && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const destination = dialog!.getBoundingClientRect();
-      const x = origin.left + (origin.width - destination.width) / 2 - destination.left;
-      const y = origin.top - destination.top;
+      const scale = Math.min(1, origin.width / destination.width);
       dialog!.animate([
-        {transform: `translate(${x}px, ${y}px) scale(.94,.82)`, opacity: .4},
-        {transform: "translate(0, 3px) scale(1.005,1.015)", opacity: 1, offset: .7},
-        {transform: "none", opacity: 1}
+        {transform: `scaleX(${scale})`, clipPath:"inset(0 0 calc(100% - 48px) 0 round 9px)"},
+        {transform:"none", clipPath:"inset(0 round 9px)"}
       ], {duration:270,easing:"cubic-bezier(.22,.75,.24,1)"});
     }
   }
@@ -76,7 +82,11 @@ export function mountCommandSearch(products: Iterable<CatalogItem>, browse: (que
       else if (!document.querySelector("dialog[open]")) show();
     }
   });
-  field.addEventListener("input", render);
+  field.addEventListener("input", () => {
+    open.value=field.value;
+    open.dispatchEvent(new Event("input",{bubbles:true}));
+    render();
+  });
   field.addEventListener("keydown", event => {
     if (event.isComposing) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {

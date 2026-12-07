@@ -83,7 +83,7 @@ test("persistent browser can reopen offline and continue a cached shopping sessi
     await expect(page.locator("#cartToggle")).toHaveText("Cart (1)");
     await page.reload();
     await expect(page.locator("#cartToggle")).toHaveText("Cart (1)");
-  } finally {await context.close();await rm(root,{recursive:true,force:true});}
+  } finally {await context.close();await rm(root,{recursive:true,force:true,maxRetries:8,retryDelay:150});}
 });
 
 test("recovers an older guest session and discards an unavailable product safely", async ({page}) => {
@@ -182,7 +182,10 @@ test("product photo, color, size and cart stay on the same variant",async({page}
 
 test("command search navigates by keyboard and the chat shortcut fills the composer", async ({page})=>{
   await page.goto("/");
-  await page.getByRole("button",{name:"Open command search"}).hover();
+  const searchBar=page.locator("#searchForm");
+  await expect(searchBar.locator("kbd")).toHaveText("Ctrl K");
+  await expect(page.locator("#commandOpen")).toHaveCount(0);
+  await searchBar.getByRole("searchbox").hover();
   await expect(page.getByRole("tooltip")).toHaveText("Open product search");
   await page.keyboard.press("Control+k");
   const search=page.getByRole("dialog",{name:"Search Switchyard"});
@@ -195,12 +198,22 @@ test("command search navigates by keyboard and the chat shortcut fills the compo
   await expect(search).toBeHidden();
   await expect(page.locator("#detailTitle")).toHaveText("Blazer");
   await expect(page.locator("#productHighlights .feature")).toHaveCount(4);
+  const detailCards=page.locator("#productHighlights details");
+  await detailCards.nth(0).locator("summary").click();
+  await expect(detailCards.nth(0)).toHaveAttribute("open","");
+  await detailCards.nth(1).locator("summary").click();
+  await expect(detailCards.nth(0)).not.toHaveAttribute("open","");
+  await detailCards.nth(1).getByRole("button",{name:"View full specifications"}).click();
+  await expect(page.locator("#specificationPanel")).toBeVisible();
   const recommendation=page.locator("#departmentGuide .expandable-pick").first();
   await recommendation.locator("summary").click();
   await expect(recommendation.locator("details")).toHaveAttribute("open","");
   await expect(recommendation.locator("details dl")).toBeVisible();
   await expect(page.locator("#detailTitle")).toHaveText("Blazer");
-  await page.getByRole("button",{name:"Shopping chat",exact:true}).click();
+  await page.getByRole("button",{name:"Shopping chat",exact:true}).hover();
+  await expect(page.locator("#shopChatMenu")).toBeVisible();
+  await page.locator("#shopChatMenu [data-chat-start]").hover();
+  await expect(page.locator("#shopChatMenu")).toBeVisible();
   await page.locator("#shopChatMenu [data-chat-start]").click();
   await expect(page.locator("#shopChatInput")).toHaveValue("Laptops under ₹70,000");
   await page.locator("#shopChatInput").press("Enter");

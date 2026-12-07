@@ -170,11 +170,15 @@ test("email code entry uses the sign-in and verification endpoints",async({page}
     await reply(route,{code:"otp_expired",msg:"Test code expired"},403);
   });
   const address="shopper@example.com";
+  await page.emulateMedia({reducedMotion:"no-preference"});
   await page.goto("/");
   await page.locator("#authLauncher").click();
   await page.getByRole("button",{name:"Use a sign-in code"}).click();
   await page.getByLabel("Email",{exact:true}).fill(address);
-  await page.getByRole("button",{name:"Send code",exact:true}).click();
+  await page.getByLabel("Email",{exact:true}).press("Enter");
+  await expect(page.locator("canvas.email-particles")).toBeVisible();
+  await expect(page.getByLabel("Email",{exact:true})).toHaveValue(address);
+  await expect(page.locator("canvas.email-particles")).toHaveCount(0);
   await expect(page.locator("#authStatus")).toContainText("Check your email");
   await page.getByLabel("Email code",{exact:true}).fill("12ab3456");
   await expect(page.getByLabel("Email code",{exact:true})).toHaveValue("1234");

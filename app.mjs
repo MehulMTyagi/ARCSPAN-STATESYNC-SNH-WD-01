@@ -1,5 +1,5 @@
 import { mountCommandSearch, mountReveal, mountTooltips } from "./components/interactions.ts";
-import { mountCodeDisplay, mountSmoothCaret } from "./components/inputs.ts";
+import { mountCodeDisplay, mountSmoothCaret, vanishEmail } from "./components/inputs.ts";
 import { StateSync, defaultVariant, checkoutLines } from "./statesync-browser.mjs";
 import { mountShoppingChat } from "./shopping-chat.mjs";
 import { items, cartLines, initial, sku, parseSku, anchors, validValue } from "./statesync-state.mjs";
@@ -152,9 +152,14 @@ function renderProduct(state,p) {
   if(p.sizes?.length) indexed.set("Size scale",(p.sizeSystem||"")+" "+p.sizes[0]+"–"+p.sizes.at(-1));
   const selected=summary.filter(key=>indexed.has(key));
   const featured=[...selected,...rows.map(([key])=>key).filter(key=>!selected.includes(key))].slice(0,4).map(key=>[key,indexed.get(key)]);
-  el("productHighlights").innerHTML=featured.map(([key,value],index)=>'<div class="feature"><span class="featureGlyph" aria-hidden="true">'+
-    ["▣","↔","◇","▤"][index]+'</span><div class="featureText"><span class="featureTitle">'+html(key)+'</span><span class="featureDesc">'+html(value)+'</span></div></div>').join("");
-  refreshFeatures();
+  const highlights=el("productHighlights");
+  if(highlights.dataset.product!==String(p.id)) {
+    highlights.dataset.product=p.id;
+    highlights.innerHTML=featured.map(([key,value],index)=>'<details class="feature" name="product-detail-card"><summary><span class="featureGlyph" aria-hidden="true">'+
+      ["▣","↔","◇","▤"][index]+'</span><span class="featureText"><span class="featureTitle">'+html(key)+'</span><span class="featureDesc">'+html(value)+
+      '</span></span><span class="featureExpand" aria-hidden="true"></span></summary><div class="featureMore"><button type="button" data-action="view-specifications">View full specifications <span aria-hidden="true">↗</span></button></div></details>').join("");
+    refreshFeatures();
+  }
   el("overview").innerHTML=specList(featured);
   el("facts").innerHTML=specList(rows);
   el("specAccordion").open=state.nav.open;
@@ -386,7 +391,7 @@ sync.addEventListener("change",event=>{
     ready=false;
     for(const id of ["cartDialog","checkoutDialog","shortlistDialog","syncDialog","commandSearch"]) if(el(id).open) el(id).close();
     if(!el("shopChat").hidden) el("shopChatClose").click();
-    if(!el("shopChatMenu").hidden) el("shopChatToggle").click();
+    resetShoppingChat();
     el("shopChatLog").replaceChildren();
     el("shopChatInput").value="";
   }
@@ -556,16 +561,9 @@ credentials.addEventListener("submit",async e=>{
   }
   signingIn=true;
   authNotice=codeMode?(codeEmail?"Verifying code…":"Sending a sign-in code…"):register?"Creating your account…":"Signing in…";
-  if(!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    for(const field of form.querySelectorAll(".credential-field:not([hidden])")) {
-      field.classList.remove("credential-sending");
-      void field.offsetWidth;
-      field.classList.add("credential-sending");
-      field.addEventListener("animationend",()=>field.classList.remove("credential-sending"),{once:true});
-    }
-  }
   access();
   try {
+    if(!codeEmail) await vanishEmail(form.elements.namedItem("email"));
     if(codeMode && !codeEmail) {
       await sync.sendEmailCode(email);
       codeEmail=email;
@@ -600,6 +598,11 @@ document.addEventListener("click",async event=>{
   else if(d.compare) await toggle("compare",d.compare,4);
   else if(d.save) await toggle("shortlist",d.save,12);
   else if(d.page) {await sync.change({"filter.page":Number(d.page)},"Result page changed");scrollToAnchor("catalog");}
+  else if(d.action==="view-specifications") {
+    await sync.change({nav:{...state.nav,tab:"specifications",open:true,anchor:"specs",offset:0}},"Product specifications opened",{immediate:true});
+    scrollToAnchor("specs");
+    focus(el("specs"));
+  }
   else if(d.tab) await sync.change({nav:{...state.nav,tab:d.tab,open:d.tab==="specifications"||state.nav.open}},"Product tab changed");
   else if(d.photoColor!==undefined) await saveVariant(Number(d.photoColor));
   else if(d.remove) {target.blur();await sync.change({["cart."+d.remove]:null},"Product removed from cart",{immediate:true});}
@@ -668,7 +671,7 @@ mountCommandSearch(items.values(),browseQuery);
 mountSmoothCaret();
 mountTooltips(el("storefront"));
 mountCodeDisplay(codeInput,el("emailCodeDisplay"));
-mountShoppingChat({items,current,categories,money,facts});
+const resetShoppingChat=mountShoppingChat({items,current,categories,money,facts});
 sync.init().catch(error=>{
   ready=true;
   authNotice=error.message;
