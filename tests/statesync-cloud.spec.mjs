@@ -7,7 +7,6 @@ async function choose(page,label,choice) {
   else await options.getByRole("option",{name:choice,exact:true}).click();
 }
 async function openStateSync(page) {
-  await page.locator("#accountMenuTrigger").click();
   await page.locator("#syncToggle").click();
 }
 

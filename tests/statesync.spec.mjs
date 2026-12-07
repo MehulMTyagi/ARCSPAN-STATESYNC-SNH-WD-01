@@ -10,7 +10,6 @@ async function choose(page,label,choice) {
   else await options.getByRole("option",{name:choice,exact:true}).click();
 }
 async function openStateSync(page) {
-  await page.locator("#accountMenuTrigger").click();
   await page.locator("#syncToggle").click();
 }
 
@@ -129,7 +128,7 @@ test("recovers an older guest session and discards an unavailable product safely
   await expect(page.locator("#syncRecoverySummary")).toContainText("travel pack");
   await expect(page.getByRole("button",{name:"Resume session",exact:true})).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator("#accountMenuTrigger")).toBeFocused();
+  await expect(page.locator("#syncToggle")).toBeFocused();
   await rewrite({old,missing:true});
   await page.reload();
   await expect(page.locator("#home")).toBeVisible();
@@ -156,6 +155,12 @@ test("original storefront carousel and catalog chat work without changing the la
   await expect(page.locator("#sliderTrack")).toHaveCSS("transform",/matrix\(1, 0, 0, 1, -[0-9.]+, 0\)/);
   await expect(page.locator("#taskNav button").nth(1)).toHaveAttribute("aria-pressed","true");
   const title=await page.locator("#productTitle").textContent();
+  const heroBuy=page.getByRole("button",{name:`Buy ${title} now`,exact:true});
+  await expect(heroBuy).toHaveClass(/uiverse-buy/);
+  await expect(heroBuy).toHaveAttribute("data-price",await page.locator("#detailPrice").textContent());
+  await heroBuy.click();
+  await expect(page.getByRole("dialog",{name:"Demo checkout"})).toBeVisible();
+  await page.getByRole("button",{name:"Close checkout"}).click();
   await page.getByRole("button",{name:"Shopping chat",exact:true}).click();
   await expect(page.locator("#shopChatMenu")).toBeVisible();
   await page.getByRole("button",{name:"Open shopping chat",exact:true}).click();
@@ -181,6 +186,8 @@ test("product photo, color, size and cart stay on the same variant",async({page}
   await page.reload();
   await expect(page.locator("#color option:checked")).toHaveText("Green / White");
   await expect(page.locator("#detailImage")).toHaveAttribute("src","/img/blazer2.png");
+  await expect(page.locator("#colorLabel .morph-select-arrow")).toHaveCount(1);
+  expect(await page.locator("#colorLabel").evaluate(node=>getComputedStyle(node,"::after").content)).toBe("none");
   await choose(page,"Color","White / Black");
   await expect(page.locator("#detailImage")).toHaveAttribute("src","/img/blazer.png");
   await expect(page.getByRole("button",{name:"White / Black",exact:true})).toHaveAttribute("aria-pressed","true");

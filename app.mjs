@@ -103,6 +103,13 @@ function renderGuide(p) {
   el("departmentGuide").innerHTML='<div class="guideWrap"><h2>'+html(title)+'</h2><div class="'+(p.group==="shoe"?"shoeEdit":"pickGrid")+'">'+
     alternatives.map(item=>pick(item,undefined,true)).join("")+'</div></div>';
 }
+function carouselBuy(item) {
+  const action=el("productDetailsSection").querySelector(".uiverse-buy").cloneNode(true);
+  action.className="buyButton uiverse-buy hero-buy";
+  action.setAttribute("aria-label","Buy "+item.name+" now");
+  action.dataset.price=money(item.price);
+  return action.outerHTML;
+}
 function renderCarousel(p,img) {
   const names=el("taskNav"), track=el("sliderTrack");
   const collection=[...items.values()].filter(item=>item.group===p.group);
@@ -111,7 +118,7 @@ function renderCarousel(p,img) {
     track.innerHTML=collection.map(item=>'<div class="sliderItem addedSlide" aria-hidden="true" inert>'+
       '<img class="sliderImg" src="'+html(path(item.img))+'" alt="'+html(item.name)+'" loading="lazy">'+
       '<div class="sliderBg"></div><h1 class="sliderTitle">'+html(item.name)+'</h1><h2 class="sliderPrice">'+html(money(item.price))+
-      '</h2><a class="buyButton" href="#productDetailsSection">BUY NOW!</a></div>').join("");
+      '</h2>'+carouselBuy(item)+'</div>').join("");
     track.style.transitionDuration="0s";
     lastCarouselGroup=p.group;
   }
@@ -141,7 +148,7 @@ function renderProduct(state,p) {
   el("detailImage").src=img;
   el("detailImage").alt=p.name;
   el("detailTitle").textContent=p.name;
-  el("product").querySelector(".uiverse-buy").dataset.price=money(p.price);
+  el("productDetailsSection").querySelector(".uiverse-buy").dataset.price=money(p.price);
   el("detailPrice").textContent=money(p.price);
   el("productDescription").textContent=p.take||[p.brand,p.design].filter(Boolean).join(" · ");
   el("departmentGuide").dataset.department=p.group;
@@ -334,7 +341,7 @@ function access() {
     else if(!wasFormOpen&&!form.hidden) form.elements.namedItem("email").focus({preventScroll:true});
   } else if(!wasOpen && !STATE_SYNC_GUEST_TEST) {
     if(ready) scrollToAnchor(s().nav.anchor,s().nav.offset);
-    focus(el("product").hidden?el("accountMenuTrigger"):el("detailTitle"));
+    focus(el("product").hidden?el("headerLogout"):el("detailTitle"));
   }
 }
 function draw(reason) {
@@ -625,7 +632,7 @@ document.addEventListener("click",async event=>{
     if(state.nav.route!=="home") await navigate("home",null,null,true);
     el("storePicks").scrollIntoView();
   }
-  else if(d.action==="sync") {el("accountMenu").open=false;manager();dialog("syncDialog");}
+  else if(d.action==="sync") {manager();dialog("syncDialog");}
   else if(d.action==="cart") {renderCart();dialog("cartDialog");}
   else if(d.action==="shortlist") {shortlist();dialog("shortlistDialog");}
   else if(d.action==="compare-current") await toggle("compare",p?.id,4);
@@ -663,7 +670,6 @@ document.addEventListener("click",async event=>{
   }
   else if(d.action==="sync-now") sync.schedule(0);
   else if(d.action==="logout") {
-    el("accountMenu").open=false;
     authNotice="Signing out…";
     loginOpen=false;
     try {await sync.signOut();authNotice="Signed out.";}
@@ -677,16 +683,7 @@ const featured=["asus-zenbook-14-oled","aer-travel-pack-4-28l","1"].map(id=>item
 const pickDescriptions=["A portable 14-inch laptop for work and study.","28 L of organized carry with room for a laptop.","An ankle-strap classic from our original sneaker lineup."];
 el("homePicks").innerHTML=featured.map((item,index)=>pick(item,pickDescriptions[index])).join("");
 el("homeArt").innerHTML=featured.map(item=>'<span class="introCutout '+item.group+'"><img alt="" src="'+html(path(item.img))+'"></span>').join("");
-const accountMenu=el("accountMenu");
-accountMenu.addEventListener("keydown",event=>{
-  if(event.key!=="Escape"||!accountMenu.open) return;
-  accountMenu.open=false;
-  el("accountMenuTrigger").focus({preventScroll:true});
-});
-document.addEventListener("pointerdown",event=>{
-  if(accountMenu.open&&!accountMenu.contains(event.target)) accountMenu.open=false;
-});
-el("syncDialog").addEventListener("close",()=>{if(!el("storefront").hidden) el("accountMenuTrigger").focus({preventScroll:true});});
+el("syncDialog").addEventListener("close",()=>{if(!el("storefront").hidden&&!el("storefront").inert) el("syncToggle").focus({preventScroll:true});});
 const refreshDropdowns=mountDropdowns(el("storefront"));
 const refreshFeatures=mountReveal(el("productHighlights"));
 mountFeatureCards(el("productHighlights"));
