@@ -252,3 +252,30 @@ test("command search navigates by keyboard and the chat shortcut fills the compo
   await expect(page.locator("#shopChatLog")).toContainText("Laptops under ₹70,000");
   await expect(page.locator("#shopChatLog")).toContainText("From the demo catalog");
 });
+
+test("shortlist shows saved products, supports comparison, and returns focus after removal",async({page})=>{
+  await page.goto("/");
+  const trigger=page.locator("footer").getByRole("button",{name:"Shortlist",exact:true});
+  const dialog=page.getByRole("dialog",{name:"Your shortlist"});
+  await trigger.click();
+  await expect(dialog.getByRole("heading",{name:"No saved products yet"})).toBeVisible();
+  await dialog.getByRole("button",{name:"Continue browsing"}).click();
+  await page.locator("#departments").getByRole("button",{name:"Laptops",exact:true}).click();
+  const title=await page.locator("#detailTitle").textContent();
+  await page.getByRole("button",{name:"Save to shortlist"}).click();
+  await trigger.click();
+  const entry=dialog.locator(".shortlist-card");
+  await expect(entry.getByRole("heading",{name:title})).toBeVisible();
+  await expect(entry.locator("strong")).toHaveText(await page.locator("#detailPrice").textContent());
+  await expect(dialog.locator("#shortlistCount")).toHaveText("1 saved product");
+  const compare=entry.getByRole("button",{name:"Compare "+title,exact:true});
+  await compare.click();
+  await expect(compare).toHaveAttribute("aria-pressed","true");
+  await expect(compare).toBeFocused();
+  await dialog.getByRole("button",{name:"Open comparison"}).click();
+  await expect(page.locator("#comparisonTitle")).toBeVisible();
+  await trigger.click();
+  await entry.getByRole("button",{name:"Remove "+title+" from shortlist"}).click();
+  await expect(dialog.locator("#shortlistCount")).toHaveText("0 saved products");
+  await expect(dialog.getByRole("button",{name:"Continue browsing"})).toBeFocused();
+});

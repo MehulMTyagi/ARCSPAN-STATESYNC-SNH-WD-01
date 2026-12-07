@@ -457,9 +457,31 @@ async function toggle(field,id,max) {
   if(el("shortlistDialog").open) shortlist();
 }
 function shortlist() {
-  el("shortlistItems").innerHTML=s().shortlist.map(id=>items.get(id)).filter(Boolean).map(p=>
-    '<div class="section-bar sync-row">'+button(p.name,'data-product="'+html(p.id)+'"')+
-    button("Remove",'data-save="'+html(p.id)+'"')+"</div>").join("")||"<p>Your shortlist is empty.</p>";
+  const state=s(), list=el("shortlistItems");
+  const saved=state.shortlist.map(id=>items.get(id)).filter(Boolean);
+  setText("shortlistCount",saved.length+(saved.length===1?" saved product":" saved products"));
+  el("shortlistCompare").hidden=!state.compare.length;
+  const signature=JSON.stringify([state.shortlist,state.compare]);
+  if(list.dataset.signature===signature) return;
+  list.dataset.signature=signature;
+  const active=document.activeElement;
+  const restoreFocus=list.contains(active);
+  const key=active?.dataset.focusKey;
+  list.innerHTML=saved.length?saved.map(p=>{
+    const compared=state.compare.includes(p.id);
+    return '<article class="shortlist-card"><button class="shortlist-image" type="button" data-product="'+html(p.id)+
+      '" data-focus-key="'+html(p.id)+'-view" aria-label="View '+html(p.name)+'"><img src="'+html(path(p.img))+'" alt="" loading="lazy"></button>'+
+      '<div class="shortlist-copy"><small>'+html(categories[p.group])+'</small><h3>'+html(p.name)+
+      '</h3><strong>'+html(money(p.price))+'</strong><div class="actions">'+
+      button("Compare",'class="motion-action icon-compare" data-compare="'+html(p.id)+'" aria-label="Compare '+html(p.name)+'" aria-pressed="'+compared+'" data-focus-key="'+html(p.id)+'-compare"')+
+      button("Remove",'class="shortlist-remove" data-save="'+html(p.id)+'" aria-label="Remove '+html(p.name)+' from shortlist" data-focus-key="'+html(p.id)+'-remove"')+'</div></div></article>';
+  }).join(""):'<div class="shortlist-empty"><svg aria-hidden="true" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M6 4h12v16l-6-4-6 4z"/></svg>'+
+    '<h3>No saved products yet</h3><p>Save products as you browse to find them here later.</p>'+
+    button("Continue browsing",'class="primary motion-action" data-action="shortlist-browse"')+'</div>';
+  if(restoreFocus) {
+    const next=[...list.querySelectorAll("button")].find(node=>node.dataset.focusKey===key)||list.querySelector("button");
+    next?.focus({preventScroll:true});
+  }
 }
 async function checkoutStart(p) {
   const lines=checkoutLines(p,s());
@@ -647,6 +669,11 @@ document.addEventListener("click",async event=>{
   else if(d.action==="cart") {renderCart();dialog("cartDialog");}
   else if(d.action==="shortlist") {shortlist();dialog("shortlistDialog");}
   else if(d.action==="compare-current") await toggle("compare",p?.id,4);
+  else if(d.action==="shortlist-browse") el("shortlistDialog").close();
+  else if(d.action==="shortlist-compare") {
+    el("shortlistDialog").close();
+    await navigate("compare",state.nav.department,null,false);
+  }
   else if(d.action==="shortlist-current") await toggle("shortlist",p?.id,12);
   else if(d.action==="clear-filters") {
     target.blur();

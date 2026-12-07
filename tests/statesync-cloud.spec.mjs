@@ -201,3 +201,123 @@ test("email code entry uses the sign-in and verification endpoints",async({page}
   ]);
   await expect(page.locator("#storefront")).toBeHidden();
 });
+
+async function simultaneousCartEdits(a,b,mutateA,mutateB) {
+  const rpc=/\/rest\/v1\/rpc\/statesync_exchange(?:\?|$)/;
+  const sideEffects=[];
+  let release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  const handler=async route=>{
+    const op=route.request().postDataJSON()?.p_operation;
+    const field=op?.fields?.find(entry=>entry.key.startsWith("cart."));
+    if(!field) return route.continue();
+    if(sideEffects.length>=2) return route.continue();
+    const outcome={field};
+    sideEffects.push(outcome);
+    if(sideEffects.length===2) release();
+    await gate;
+    const reply=await route.fetch();
+    outcome.status=reply.status();
+    outcome.body=await reply.json();
+    await route.fulfill({response:reply});
+  };
+  await a.route(rpc,handler);
+  await b.route(rpc,handler);
+  try {
+    await Promise.all([mutateA(),mutateB()]);
+    await expect.poll(()=>sideEffects.filter(result=>result.body).length,{timeout:10000}).toBe(2);
+    expect(sideEffects.map(result=>result.status)).toEqual([200,200]);
+    return sideEffects;
+  } finally {
+    release();
+    await Promise.all([a.unroute(rpc,handler),b.unroute(rpc,handler)]);
+  }
+}
+
+test("same account merges simultaneous edits on different cart lines and flags the same line",async({browser})=>{
+  const desktop=await browser.newContext({viewport:{width:1440,height:900}});
+  const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  const first="ASUS Zenbook 14 OLED (UX3405MA)", second="Lenovo LOQ 15IRX9";
+  const firstKey="cart.asus-zenbook-14-oled:0:", secondKey="cart.loq-15irx9:0:";
+  const closeCart=page=>page.getByRole("button",{name:"Close cart",exact:true}).click();
+  const openCart=page=>page.locator("#cartToggle").click();
+  const remove=(page,name)=>page.getByRole("button",{name:"Remove "+name,exact:true}).click();
+  const add=page=>page.getByRole("button",{name:"Add to cart",exact:true}).click();
+  const showLaptop=(page,id)=>page.locator('#taskNav [data-product="'+id+'"]').click();
+  const assertLine=(page,key,quantity)=>quantity===null
+    ? expect(page.locator('#cartItems input[data-line="'+key.slice(5)+'"]')).toHaveCount(0)
+    : expect(page.locator('#cartItems input[data-line="'+key.slice(5)+'"]')).toHaveValue(String(quantity));
+  async function refreshCart(page) {
+    await openStateSync(page);
+    await page.locator("#syncNow").click();
+    await synced(page);
+    await page.getByRole("button",{name:"Close",exact:true}).click();
+    await openCart(page);
+  }
+  try {
+    const a=await desktop.newPage(),b=await mobile.newPage();
+    const url=process.env.STATESYNC_TEST_URL||"http://127.0.0.1:4189/";
+    await a.goto(url);await signIn(a);
+    await openCart(a);
+    for(const [name,key] of [[first,firstKey],[second,secondKey]]) {
+      if(await a.locator('#cartItems input[data-line="'+key.slice(5)+'"]').count()) {
+        await remove(a,name);
+        await assertLine(a,key,null);
+      }
+    }
+    await closeCart(a);
+    await a.locator("#departments").getByRole("button",{name:"Laptops",exact:true}).click();
+    await showLaptop(a,"loq-15irx9");
+    await a.locator("#quantity").fill("1");
+    await add(a);await synced(a);
+    await showLaptop(a,"asus-zenbook-14-oled");
+    await a.locator("#quantity").fill("1");
+    await synced(a);
+    await b.goto(url);await signIn(b);await openCart(b);
+    await assertLine(b,secondKey,1);
+    await assertLine(b,firstKey,null);
+
+    const independent=await simultaneousCartEdits(a,b,()=>add(a),()=>remove(b,second));
+    for(const {field,body} of independent) {
+      expect(body.ack.accepted).toContain(field.key);
+      expect(body.ack.conflicts).toEqual([]);
+    }
+    await synced(a);await synced(b);await closeCart(b);
+    for(const page of [a,b]) {
+      await refreshCart(page);
+      await assertLine(page,firstKey,1);
+      await assertLine(page,secondKey,null);
+      if(page===a) await closeCart(page);
+    }
+
+    const overlap=await simultaneousCartEdits(a,b,()=>add(a),()=>remove(b,first));
+    expect(overlap.map(({field})=>field.base)).toEqual([1,1]);
+    const winner=overlap.find(result=>result.body.ack.accepted.includes(firstKey));
+    const loser=overlap.find(result=>result.body.ack.conflicts.length===1);
+    expect(winner).toBeDefined();
+    expect(loser).toBeDefined();
+    const conflict=loser.body.conflicts.find(row=>row.id===loser.body.ack.conflicts[0]);
+    expect(conflict).toMatchObject({field:firstKey,base_value:1,local_value:loser.field.value,remote_value:winner.field.value});
+    await synced(a);await synced(b);await closeCart(b);
+    await openStateSync(a);
+    await a.locator("#syncNow").click();
+    await expect(a.locator("#syncStatus")).toContainText("Conflict detected");
+    await a.locator("#conflictDetails summary").click();
+    const row=a.locator("#conflictsList .sync-row").filter({has:a.getByText(firstKey,{exact:true})}).first();
+    await row.getByRole("button",{name:"Keep cloud value"}).click();
+    await expect(row).toHaveCount(0,{timeout:20000});
+    await a.getByRole("button",{name:"Close",exact:true}).click();
+
+    for(const page of [a,b]) {
+      await refreshCart(page);await assertLine(page,firstKey,winner.field.value);
+      if(page===b || winner.field.value===null) await closeCart(page);
+    }
+    if(winner.field.value!==null) {
+      await remove(a,first);await assertLine(a,firstKey,null);await synced(a);
+    }
+    console.log("CONCURRENT_CART "+JSON.stringify({
+      independent:{added:1,removed:true,conflicts:0},
+      overlapping:{base:1,accepted:winner.field.value,rejected:loser.field.value,conflicts:1,resolved:true},
+    }));
+  } finally {await desktop.close();await mobile.close();}
+});

@@ -202,9 +202,13 @@
     <p id="checkoutDescription">Simulated checkout. No payment or delivery takes place.</p>
     <div id="checkoutContent"></div>
   </dialog>
-  <dialog class="panel commerce-panel" id="shortlistDialog" aria-labelledby="shortlistTitle">
-    <div class="section-bar"><h2 id="shortlistTitle">Your shortlist</h2><button data-close="shortlistDialog">Close</button></div>
-    <div id="shortlistItems"></div>
+  <dialog class="panel commerce-panel shortlist-panel" id="shortlistDialog" aria-labelledby="shortlistTitle">
+    <div class="section-bar shortlist-header">
+      <div><h2 id="shortlistTitle">Your shortlist</h2><p id="shortlistCount" role="status"></p></div>
+      <button type="button" data-close="shortlistDialog" aria-label="Close shortlist">Close</button>
+    </div>
+    <div id="shortlistItems" class="shortlist-items"></div>
+    <div class="shortlist-footer"><button type="button" class="motion-action icon-compare" id="shortlistCompare" data-action="shortlist-compare" hidden>Open comparison</button></div>
   </dialog>
   <dialog class="panel commerce-panel sync-panel" id="syncDialog" aria-labelledby="syncTitle">
     <div class="section-bar"><h2 id="syncTitle">StateSync Manager</h2><button data-close="syncDialog">Close</button></div>
