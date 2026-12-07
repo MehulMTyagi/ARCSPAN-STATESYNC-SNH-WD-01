@@ -233,60 +233,52 @@
     <label class="display-option"><input id="largeText" type="checkbox"> Larger text</label>
     <details id="inspector" hidden><summary>StateSync inspector</summary><pre id="inspectorData" tabindex="0"></pre></details>
   </dialog>
-    <footer>
-        <div class="footerLeft">
-            <div class="footerMenu">
-                <h1 class="fMenuTitle">About Us</h1>
-                <ul class="fList">
-                    <li class="fListItem">Company</li>
-                    <li class="fListItem">Contact</li>
-                    <li class="fListItem">Careers</li>
-                    <li class="fListItem">Affiliates</li>
-                    <li class="fListItem">Stores</li>
-                </ul>
-            </div>
-            <div class="footerMenu">
-                <h1 class="fMenuTitle">Useful Links</h1>
-                <ul class="fList">
-                    <li class="fListItem">Support</li>
-                    <li class="fListItem">Refund</li>
-                    <li class="fListItem">FAQ</li>
-                    <li class="fListItem">Feedback</li>
-                    <li class="fListItem">Stories</li>
-                    <li class="fListItem"><button type="button" id="syncToggle" class="footerDepartment" data-action="sync" aria-haspopup="dialog" aria-controls="syncDialog"><span id="syncIndicator" aria-hidden="true"></span>StateSync manager</button></li>
-                </ul>
-            </div>
-            <div class="footerMenu">
-                <h1 class="fMenuTitle">Departments</h1>
-                <ul class="fList">
-                    <li class="fListItem"><button type="button" class="footerDepartment" data-department="shoe">Shoes</button></li>
-                    <li class="fListItem"><button type="button" class="footerDepartment" data-department="laptop">Laptops</button></li>
-                    <li class="fListItem"><button type="button" class="footerDepartment" data-department="bag">Bags</button></li>
-                    <li class="fListItem"><button type="button" class="footerDepartment" data-department="headphone">Headphones</button></li>
-                    <li class="fListItem"><button type="button" class="footerDepartment" data-department="monitor">Monitors</button></li>
-                        </ul>
-            </div>
-        </div>
-        <div class="footerRight">
-            <div class="footerRightMenu">
-                <h1 class="fMenuTitle">Subscribe to our newsletter</h1>
-                <div class="fMail">
-                   <form action="https://formsubmit.co/mehultyagi10@gmail.com" method="POST">
-                    <input type="email" id="email" aria-label="Newsletter email address" name="email" placeholder="your@email.com" class="fInput">
-                    <button type="submit" class="fButton">Join!</button>
+    <footer class="tear-footer" id="arcspanFooter">
+      <div class="tear-sheet">
+        <div class="tear-footer-links">
+          <div class="tear-footer-brand"><img src="/img/arcspan.svg" alt="" width="38" height="38">Arcspan</div>
+          <a class="tear-top" href="#shop">Back to top <span aria-hidden="true">↑</span></a>
+          <nav class="tear-departments" aria-label="Footer departments">
+            <h2>Shop</h2>
+            <button type="button" data-department="laptop">Laptops</button>
+            <button type="button" data-department="bag">Bags</button>
+            <button type="button" data-department="shoe">Shoes</button>
+            <button type="button" data-department="headphone">Headphones</button>
+            <button type="button" data-department="monitor">Monitors</button>
+          </nav>
+          <nav class="tear-session" aria-label="Shopping session">
+            <h2>Your session</h2>
+            <button type="button" id="syncToggle" data-action="sync" aria-haspopup="dialog" aria-controls="syncDialog"><span id="syncIndicator" aria-hidden="true"></span>StateSync manager</button>
+            <button type="button" data-action="cart">Your cart</button>
+            <button type="button" data-action="shortlist">Shortlist</button>
+          </nav>
+          <div class="tear-news">
+            <h2>Newsletter</h2>
+            <form action="https://formsubmit.co/mehultyagi10@gmail.com" method="POST">
+                    <input type="email" id="email" aria-label="Newsletter email address" name="email" placeholder="your@email.com" required>
+                    <button type="submit" class="primary">Subscribe</button>
                     </form>
-                </div>
-            </div>
-            <div class="footerRightMenu">
-                <h1 class="fMenuTitle">Follow Us</h1>
-                <div class="fIcons">
-                    <img src="./img/facebook.png" alt="" class="fIcon">
-                    <img src="./img/twitter.png" alt="" class="fIcon">
-                    <img src="./img/instagram.png" alt="" class="fIcon">
-                    <img src="./img/whatsapp.png" alt="" class="fIcon">
-                </div>
-            </div>
+          </div>
         </div>
+      </div>
+      <div class="tear-edge">
+        <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+          <defs><linearGradient id="arcspanFlap" x2="0" y2="1"><stop stop-color="#3b0934"/><stop offset="1" stop-color="#74405d"/></linearGradient></defs>
+          <path class="tear-fibre" data-tear-rim></path><path class="tear-sheet-path" data-tear-sheet></path><g data-tear-flaps></g>
+        </svg>
+        <button type="button" class="tear-pin" aria-label="Re-pin the footer" title="Re-pin the footer">
+          <svg viewBox="0 0 54 72" width="51" height="64" aria-hidden="true">
+            <defs><linearGradient id="arcspanPin"><stop stop-color="#9c5518"/><stop offset=".38" stop-color="#ffe1a1"/><stop offset=".62" stop-color="#ffba49"/><stop offset="1" stop-color="#a05219"/></linearGradient></defs>
+            <path d="M29 47 25 70 22 48Z" fill="#a4a9ad"/>
+            <path d="M12 17h29v9c-5 1-8 6-7 12 7 2 10 5 9 11-2 6-28 8-34 1-3-6 3-10 10-12 0-6-2-10-7-12Z" fill="url(#arcspanPin)"/>
+            <ellipse cx="26.5" cy="18" rx="15" ry="8" fill="#ffc866"/><ellipse cx="23" cy="15" rx="8" ry="2.4" fill="#fff0bf"/>
+          </svg>
+        </button>
+      </div>
+      <div class="tear-paper">
+        <a class="tear-wordmark" href="#shop" aria-label="Arcspan, back to top">Arcspan</a>
+        <small>© Arcspan</small>
+      </div>
     </footer>
     <div class="chat-dock">
     <div class="chat-gooey" aria-hidden="true"><i></i><i></i></div>

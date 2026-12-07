@@ -1,3 +1,5 @@
+import { mountTearFooter } from "./components/tear-footer.ts";
+import { mountGallery } from "./components/photo-gallery.ts";
 import { mountCommandSearch, mountFeatureCards, mountReveal, mountTooltips } from "./components/interactions.ts";
 import { mountDropdowns } from "./components/dropdowns.ts";
 import { mountCodeDisplay, mountSmoothCaret, vanishEmail } from "./components/inputs.ts";
@@ -80,28 +82,34 @@ function renderCatalog(state) {
   el("pages").innerHTML=count===1?"":Array.from({length:count},(_,i)=>button(i+1,'data-page="'+(i+1)+'" '+(page===i+1?'aria-current="page" disabled':""))).join("");
   renderFilters(state);
 }
-function pick(p,description=p.take||p.design||p.brand,expand=false) {
-  const card='<button type="button" class="storePick" data-product="'+html(p.id)+'"><span class="pickMedia '+p.group+
+function pick(p,description=p.take||p.design||p.brand) {
+  return '<button type="button" class="storePick" data-product="'+html(p.id)+'"><span class="pickMedia '+p.group+
     '"><img alt="" loading="lazy" src="'+html(path(p.img))+'"></span><span class="pickText"><span class="pickCategory">'+
     html(categories[p.group])+'</span><strong>'+html(p.name)+'</strong><span>'+html(description)+'</span></span><span class="pick-arrow interactive-arrow" aria-hidden="true"><i></i></span></button>';
-  if(!expand) return card;
-  return '<article class="expandable-pick">'+card+'<details name="recommended-products"><summary aria-label="Quick details for '+html(p.name)+'">Quick details</summary>'+
-    specList(facts(p).slice(0,3))+'<p class="expandable-price">'+html(money(p.price))+'</p></details></article>';
 }
 function renderGuide(p) {
-  const collection=[...items.values()].filter(item=>item.group===p.group);
-  if(p.group==="bag" && p.packing?.length){
+  const guide=el("departmentGuide");
+  if(guide.dataset.product===String(p.id)) return;
+  guide.dataset.product=p.id;
+  const collection=[...items.values()].filter(item=>item.group===p.group && item.id!==p.id);
+  const alternatives=collection.slice(0,5);
+  if(p.group==="bag" && alternatives.length) {
     const target=p.capacity<22?28:16;
-    const alternative=collection.filter(item=>item.id!==p.id).sort((a,b)=>Math.abs(a.capacity-target)-Math.abs(b.capacity-target))[0];
-    el("departmentGuide").innerHTML='<div class="guideWrap bagGuide"><div><h2>Plan what you’ll carry</h2><p>Check the fit before you pick a capacity.</p><ul class="packingList">'+
-      p.packing.map(item=>'<li>'+html(item)+'</li>').join("")+'</ul></div><div><h3>'+(alternative.capacity>p.capacity?'Need more room?':'Prefer a smaller carry?')+'</h3>'+
-      pick(alternative,alternative.capacity+" L · "+alternative.design,true)+'</div></div>';
-    return;
+    const nearby=[...collection].sort((a,b)=>Math.abs(a.capacity-target)-Math.abs(b.capacity-target))[0];
+    if(nearby) alternatives.splice(0,alternatives.length,nearby,...collection.filter(item=>item.id!==nearby.id).slice(0,4));
   }
-  const alternatives=p.group==="shoe"?collection.slice(0,3):collection.filter(item=>item.id!==p.id).slice(0,3);
-  const title=p.group==="shoe"?"From the original sneaker lineup":"Explore more "+categories[p.group].toLowerCase();
-  el("departmentGuide").innerHTML='<div class="guideWrap"><h2>'+html(title)+'</h2><div class="'+(p.group==="shoe"?"shoeEdit":"pickGrid")+'">'+
-    alternatives.map(item=>pick(item,undefined,true)).join("")+'</div></div>';
+  const title="Explore more "+categories[p.group].toLowerCase();
+  const packing=p.group==="bag" && p.packing?.length
+    ? '<details class="gallery-packing"><summary>What fits in '+html(p.name)+'</summary><ul class="packingList">'+p.packing.map(item=>'<li>'+html(item)+'</li>').join("")+'</ul></details>'
+    : "";
+  guide.innerHTML='<div class="guideWrap photo-guide"><h2>'+html(title)+'</h2>'+packing+
+    '<div class="gallery-scroll"><div class="gallery-track">'+alternatives.map((item,index)=>{
+      const shift=(alternatives.length-1)/2-index;
+      return '<button class="gallery-photo" type="button" data-product="'+html(item.id)+'" aria-label="View '+html(item.name)+
+        '" style="--gallery-i:'+index+';--gallery-shift:'+shift+';--gallery-tilt:'+[-5,3,-2,4,-3][index]+
+        'deg"><span class="gallery-image"><img alt="" loading="lazy" draggable="false" src="'+html(path(item.img))+'"></span><span class="gallery-name">'+html(item.name)+'</span></button>';
+    }).join("")+'</div></div></div>';
+  refreshGallery();
 }
 function carouselBuy(item) {
   const action=el("productDetailsSection").querySelector(".uiverse-buy").cloneNode(true);
@@ -117,8 +125,8 @@ function renderCarousel(p,img) {
     names.innerHTML=collection.map(item=>button(item.name,'class="menuItem" data-product="'+html(item.id)+'"')).join("");
     track.innerHTML=collection.map(item=>'<div class="sliderItem addedSlide" aria-hidden="true" inert>'+
       '<img class="sliderImg" src="'+html(path(item.img))+'" alt="'+html(item.name)+'" loading="lazy">'+
-      '<div class="sliderBg"></div><h1 class="sliderTitle">'+html(item.name)+'</h1><h2 class="sliderPrice">'+html(money(item.price))+
-      '</h2>'+carouselBuy(item)+'</div>').join("");
+      '<div class="sliderBg"></div><div class="slide-info"><h1 class="sliderTitle">'+html(item.name)+'</h1><h2 class="sliderPrice">'+html(money(item.price))+
+      '</h2>'+carouselBuy(item)+'</div></div>').join("");
     track.style.transitionDuration="0s";
     lastCarouselGroup=p.group;
   }
@@ -687,6 +695,8 @@ const pickDescriptions=["A portable 14-inch laptop for work and study.","28 L of
 el("homePicks").innerHTML=featured.map((item,index)=>pick(item,pickDescriptions[index])).join("");
 el("homeArt").innerHTML=featured.map(item=>'<span class="introCutout '+item.group+'"><img alt="" src="'+html(path(item.img))+'"></span>').join("");
 el("syncDialog").addEventListener("close",()=>{if(!el("storefront").hidden&&!el("storefront").inert) el("syncToggle").focus({preventScroll:true});});
+mountTearFooter(el("arcspanFooter"));
+const refreshGallery=mountGallery(el("departmentGuide"));
 const refreshDropdowns=mountDropdowns(el("storefront"));
 const refreshFeatures=mountReveal(el("productHighlights"));
 mountFeatureCards(el("productHighlights"));
