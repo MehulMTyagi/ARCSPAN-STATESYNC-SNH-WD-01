@@ -71,7 +71,7 @@ export function mountCodeDisplay(input: HTMLInputElement, display: HTMLElement) 
       if (box.textContent !== value) {
         box.textContent = value;
         if (value && !matchMedia("(prefers-reduced-motion: reduce)").matches) box.animate(
-          [{opacity:0,transform:"translateY(65%)"},{opacity:1,transform:"translateY(-7%)",offset:.79},{opacity:1,transform:"translateY(0)"}],
+          [{opacity:0,transform:"translateY(100%)"},{opacity:1,transform:"translateY(0)"}],
           {duration:240,easing:"cubic-bezier(.2,.75,.25,1)"});
       }
       box.toggleAttribute("data-active",i === Math.min(input.value.length,5));

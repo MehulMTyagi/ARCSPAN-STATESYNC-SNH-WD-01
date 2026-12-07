@@ -153,7 +153,7 @@ function renderProduct(state,p) {
   const selected=summary.filter(key=>indexed.has(key));
   const featured=[...selected,...rows.map(([key])=>key).filter(key=>!selected.includes(key))].slice(0,4).map(key=>[key,indexed.get(key)]);
   el("productHighlights").innerHTML=featured.map(([key,value],index)=>'<div class="feature"><span class="featureGlyph" aria-hidden="true">'+
-    ["▣","↔","◇","▤"][index]+'</span><span class="featureTitle">'+html(key)+'</span><span class="featureDesc">'+html(value)+'</span></div>').join("");
+    ["▣","↔","◇","▤"][index]+'</span><div class="featureText"><span class="featureTitle">'+html(key)+'</span><span class="featureDesc">'+html(value)+'</span></div></div>').join("");
   refreshFeatures();
   el("overview").innerHTML=specList(featured);
   el("facts").innerHTML=specList(rows);
@@ -626,6 +626,12 @@ document.addEventListener("click",async event=>{
     const variant=variantSelection(), key="cart."+sku(p,variant.color,variant.size);
     await sync.change({[key]:Math.min(99,(state[key]||0)+variant.quantity),["variant."+p.id]:variant},"Product added to cart",{immediate:true});
     notice(p.name+" added to cart.");
+    const icon=target.closest("button")?.querySelector(".cart-action-icon");
+    if(icon && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      icon.classList.remove("cart-action-success");
+      void icon.getBoundingClientRect();
+      icon.classList.add("cart-action-success");
+    }
   }
   else if(d.action==="buy") await checkoutStart(p);
   else if(d.action==="begin-checkout") {

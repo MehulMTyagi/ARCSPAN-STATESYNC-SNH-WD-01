@@ -24,10 +24,10 @@
       <feComposite in="SourceGraphic" in2="cutout" operator="in"/>
     </filter></defs>
   </svg>
-  <main id="accessScreen" class="access-screen" aria-labelledby="accessTitle">
+  <main id="accessScreen" class="access-screen" aria-label="Switchyard account">
     <div class="access-layout wallet-login" id="walletLogin" data-expanded="true">
     <button type="button" id="authLauncher" aria-controls="authPane" aria-expanded="false" hidden>Sign in</button>
-    <section class="access-card" id="authPane">
+    <section class="access-card" id="authPane" aria-labelledby="accessTitle">
       <div class="wallet-top"><div class="access-brand">Switchyard<span>.</span></div><button type="button" id="authBack" aria-label="Close sign-in form" hidden>×</button></div>
       <h1 id="accessTitle">Sign in to Switchyard</h1>
       <p>Use the same email on any device to pick up where you left off.</p>
@@ -122,7 +122,7 @@
               <label id="sizeLabel">Size<select id="size"></select></label>
               <label>Quantity<input id="quantity" type="number" min="1" max="99" value="1"></label>
             </div>
-            <div class="actions purchase-actions"><button data-action="buy" class="productButton">Buy now</button><button data-action="add-cart" class="basketButton">Add to cart</button>
+            <div class="actions purchase-actions"><button data-action="buy" class="productButton">Buy now</button><button data-action="add-cart" class="basketButton"><svg class="cart-action-icon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="cart-action-default" d="M3 4h2l3 11h10l2-8H6m3 12h.01M17 19h.01"/><path class="cart-action-check" d="m5 12 4 4L19 6"/></svg>Add to cart</button>
               <button data-action="compare-current" id="compareCurrent">Add to comparison</button><button data-action="shortlist-current" id="shortlistCurrent">Save to shortlist</button></div>
             <div id="specs" tabindex="-1">
               <div class="actions product-info-tabs" aria-label="Product information"><button data-tab="overview">Overview</button><button data-tab="specifications">Specifications</button></div>

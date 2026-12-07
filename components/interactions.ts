@@ -53,9 +53,20 @@ export function mountCommandSearch(products: Iterable<CatalogItem>, browse: (que
   function show() {
     if (dialog!.open || byId("storefront")?.inert) return;
     field!.value = byId<HTMLInputElement>("searchInput")?.value ?? "";
+    const origin = byId("searchForm")?.getBoundingClientRect();
     dialog!.showModal();
     render();
     field!.focus();
+    if (origin?.width && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const destination = dialog!.getBoundingClientRect();
+      const x = origin.left + (origin.width - destination.width) / 2 - destination.left;
+      const y = origin.top - destination.top;
+      dialog!.animate([
+        {transform: `translate(${x}px, ${y}px) scale(.94,.82)`, opacity: .4},
+        {transform: "translate(0, 3px) scale(1.005,1.015)", opacity: 1, offset: .7},
+        {transform: "none", opacity: 1}
+      ], {duration:270,easing:"cubic-bezier(.22,.75,.24,1)"});
+    }
   }
   open.addEventListener("click", show);
   document.addEventListener("keydown", event => {
