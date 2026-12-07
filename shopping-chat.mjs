@@ -96,6 +96,11 @@ export function mountShoppingChat(catalog) {
   toggle.addEventListener("click",()=>setOpen(true));
   close.addEventListener("click",()=>setOpen(false));
   panel.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();setOpen(false);}});
+  panel.querySelectorAll("[data-ask]").forEach(button=>button.addEventListener("click",()=>{
+    input.value=button.dataset.ask;
+    input.focus();
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+  }));
   document.getElementById("shopChatForm").addEventListener("submit",event=>{
     event.preventDefault();
     const text=input.value.trim();

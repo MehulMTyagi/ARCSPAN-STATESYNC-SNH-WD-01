@@ -8,7 +8,7 @@ const testBundle = guest && (await build({
   entryPoints:["app.mjs"], bundle:true, write:false, format:"esm",
   define:{STATE_SYNC_CONFIG:"{}",STATE_SYNC_GUEST_TEST:"true"}
 })).outputFiles[0].contents;
-const root = path.resolve("public");
+const root = path.resolve(guest?"public":"out");
 const types = { ".js":"text/javascript", ".html":"text/html; charset=utf-8", ".css":"text/css", ".webp":"image/webp", ".png":"image/png" };
 http.createServer(async (req,res) => {
   const pathname = new URL(req.url,"http://localhost").pathname;

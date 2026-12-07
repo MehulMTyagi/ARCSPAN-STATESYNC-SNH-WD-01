@@ -989,3 +989,154 @@ body{color:#111}
   .cart-row { grid-template-columns: 56px minmax(0,1fr); }
   .cart-line-total { grid-column: 2; }
 }
+
+/* Switchyard adaptations of the Skiper UI interaction references. */
+.wallet-login {
+  width: min(100%, 472px);
+  min-height: 0;
+  grid-template-columns: minmax(0,1fr);
+  border: 1px solid #cbd7cd;
+  border-radius: 26px;
+  box-shadow: 0 20px 80px #071b1433;
+  animation: wallet-open 350ms cubic-bezier(.2,.76,.28,1) both;
+}
+@keyframes wallet-open {
+  from { opacity: 0; transform: translateY(14px) scale(.96); }
+  to { opacity: 1; transform: none; }
+}
+.access-screen:has(.wallet-login) { background: radial-gradient(ellipse at top,#dce9de,#eff2ed 70%); }
+.wallet-login .access-card { padding: clamp(22px, 6vw, 42px); }
+.wallet-login .access-brand { margin-bottom: 23px; }
+.wallet-login .access-card h1 { font-size: clamp(1.85rem, 6vw, 2.5rem); }
+.wallet-login .access-card .auth { gap: 13px; }
+.wallet-login .access-art { display: none; }
+.wallet-login .credential-field {
+  padding: 8px 12px 0;
+  border-radius: 12px;
+  background: #eef3ee;
+  border: 1px solid #d1ddd3;
+  transition: border-color 180ms ease, background 180ms ease;
+}
+.wallet-login .credential-field:focus-within { background:#f7faf6; border-color: #2c8356; }
+.wallet-login .credential-field input {
+  min-height: 35px;
+  padding: 2px 0 8px;
+  border: 0;
+  background: none;
+  border-radius: 0;
+}
+.wallet-login .credential-field input:focus-visible { outline: none; }
+.wallet-login .credential-field:has(input:focus-visible) { outline: 2px solid #2c8356; outline-offset: 2px; }
+.wallet-login .access-submit { border-radius: 999px; padding-inline: 20px; }
+.wallet-login .access-register {
+  display:flex; align-items:center; justify-content:space-between; gap: 7px;
+}
+.wallet-login .access-register button:focus-visible { outline-offset: 1px; }
+#emailCodeField { grid-row: 2; }
+#emailCodeField > button { margin-top: 8px; font-size: .825rem; border-color: transparent; color: #2a6045; }
+.code-input { position: relative; margin-top: 6px; }
+.code-input input { position: absolute; inset: 0; z-index: 1; width: 100%; opacity: 0; }
+.code-display { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap: clamp(4px, 2vw, 9px); }
+.code-display span {
+  display:grid; place-items:center; min-height: 47px; border-radius:9px; border:1px solid #c3d3c4;
+  background:#f0f5ef; color:#193f2b; font-weight:900; font-variant-numeric:tabular-nums;
+}
+.code-input:focus-within .code-display span[data-active] { border-color: #226242; outline:2px solid #226242; outline-offset:2px; }
+.smooth-caret {
+  position: fixed; z-index: 2147483646; top: 0; left: 0; width: 1.5px; pointer-events: none;
+  transform: translate(var(--caret-x),var(--caret-y));
+  transition: transform 135ms cubic-bezier(.17,.78,.24,1); border-radius: 1px;
+}
+.has-smooth-caret { caret-color: transparent; }
+
+#commandOpen { font-size: .8rem; padding-inline: 9px; }
+#commandOpen img { display:none; }
+#commandOpen kbd, .command-shortcuts kbd { font: inherit; font-weight: 800; }
+.command-panel { width: min(calc(100% - 26px), 600px); }
+.command-field { margin-block: 14px 8px; }
+.command-field input { width: 100%; min-height: 45px; }
+#commandResults { display: grid; gap: 4px; max-height: min(43vh, 330px); overflow:auto; }
+#commandResults button {
+  display:flex; align-items:center; justify-content:space-between; text-align:left; gap: 12px;
+  min-height: 40px; border: 1px solid transparent; background: transparent; color: #193123;
+}
+#commandResults button[aria-selected="true"], #commandResults button:hover {
+  background: #e2eee0; border-color: #b8d1ba;
+}
+#commandResults small { text-transform: capitalize; color: #3f594a; }
+.command-shortcuts { border-top:1px solid #ccdbce; padding-block:10px; color: #3f594a; font-size: .82rem; }
+.command-shortcuts kbd { padding: 2px 4px; border: 1px solid #c4d1c5; border-radius: 4px; }
+
+#interactionTooltip {
+  position: fixed; z-index: 20; pointer-events: none;
+  max-width: min(240px,calc(100vw - 16px)); padding: 6px 10px;
+  background: #18251d; color: #fff; border: 1px solid #6d927b; border-radius: 7px; font-size: .8rem;
+}
+#interactionTooltip::after {
+  content: ""; position: absolute; bottom: -5px; left: 50%; width: 8px; height: 8px;
+  border-right: 1px solid #6d927b; border-bottom:1px solid #6d927b;
+  background: inherit; transform: translateX(-50%) rotate(45deg);
+}
+#interactionTooltip[data-below="true"]::after { bottom: auto; top: -5px; transform: translateX(-50%) rotate(225deg); }
+
+.chat-dock {
+  position: fixed; z-index: 9;
+  right: clamp(12px,2vw,24px); bottom: clamp(12px,2vw,24px);
+  width: 64px; height: 64px;
+}
+.chat-dock #shopChatToggle { position: relative; inset: auto; }
+.chat-dock:has(#shopChatToggle[hidden]) { display: none; }
+.chat-gooey { position:absolute; inset:0; pointer-events:none; filter:url(#SkiperGooeyFilter); }
+.chat-gooey i { position:absolute; inset:7px; border-radius:50%; background:#0b4d38; transition:transform .28s cubic-bezier(.25,.7,.35,1.25); }
+.chat-dock:is(:hover,:focus-within) .chat-gooey i:first-child { transform:translate(-13px,-8px) scale(.78); }
+.chat-dock:is(:hover,:focus-within) .chat-gooey i:last-child { transform:translate(2px,-14px) scale(.72); }
+.chat-suggestions { display:flex; flex-wrap:wrap; gap:6px; padding:8px 12px 1px; }
+#shopChat .chat-suggestions button { background:#26392f; color:#d2f6e1; border:1px solid #507462; border-radius:999px; font-size:.78rem; }
+#shopChat .chat-suggestions button:hover { background:#365443; }
+#shopChat:not([hidden]) { transform-origin:bottom right; animation: wallet-open 260ms cubic-bezier(.2,.76,.28,1) both; }
+
+/* Directional hover timing adapted from Skiper UI's Animated Icons 002. */
+.departmentGuide .pick-arrow { transition: transform 240ms ease, background-color 180ms ease; }
+.departmentGuide .storePick:is(:hover,:focus-visible) .pick-arrow { transform: translate(2px,-2px); }
+.departmentGuide .storePick { transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease; }
+.departmentGuide .storePick:is(:hover,:focus-visible) { transform: translateY(-4px); }
+.departmentGuide .pickMedia img { transition: transform 320ms cubic-bezier(.18,.78,.29,1); }
+.departmentGuide .storePick:is(:hover,:focus-visible) .pickMedia img { transform: scale(1.065); }
+:where(.purchase-actions, .commerce-panel, .access-card) button { transition:transform 140ms ease,background-color 180ms ease; }
+:where(.purchase-actions, .commerce-panel, .access-card) button:not(:disabled):active { transform:scale(.97); }
+@supports (interpolate-size: allow-keywords) {
+  .sync-panel details { interpolate-size: allow-keywords; }
+  .sync-panel details::details-content {
+    block-size: 0; overflow: clip; opacity: 0;
+    transition: block-size 230ms ease, opacity 190ms ease, content-visibility 230ms allow-discrete;
+  }
+  .sync-panel details[open]::details-content { block-size: auto; opacity: 1; }
+}
+
+#productHighlights {
+  display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: clamp(8px, 2vw, 24px);
+  max-width: 1280px; margin-inline:auto; padding: clamp(20px,5vw,54px) clamp(14px,4vw,42px);
+}
+#productHighlights .feature {
+  min-width:0; width:auto; min-height: 142px; justify-content:center; gap:6px;
+  padding:12px 8px; border:1px solid #d6e2d6; border-radius:12px;
+  background:linear-gradient(155deg,#f8faf6,#edf3eb);
+}
+#productHighlights .featureTitle { margin: 3px 0; font-size: clamp(.94rem,2vw,1.14rem); }
+#productHighlights .featureDesc { width: auto; height: auto; min-height: 0; margin:0; color:#415748; }
+#productHighlights .featureGlyph { font-size:1.25rem; }
+#productHighlights .feature.feature-in-view { animation: detail-enter 380ms cubic-bezier(.22,.78,.25,1) backwards; animation-delay: calc(var(--reveal-index,0) * 55ms); }
+@keyframes detail-enter { from { opacity:.15; transform:translateY(14px); } to { opacity:1; transform:none; } }
+@media(max-width:750px) {
+  #commandOpen { padding-inline: 8px; }
+  #commandOpen kbd { display:none; }
+  #commandOpen img { display:block; }
+  #productHighlights { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #productHighlights .feature { min-height:110px; }
+  .chat-dock { width:58px; height:58px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .wallet-login, #shopChat:not([hidden]), #productHighlights .feature.feature-in-view { animation:none; }
+  .smooth-caret,.chat-gooey i,.departmentGuide .storePick,.departmentGuide .pickMedia img,.pick-arrow,
+  :where(.purchase-actions,.commerce-panel,.access-card) button { transition: none; }
+}

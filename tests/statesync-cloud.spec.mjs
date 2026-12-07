@@ -152,3 +152,33 @@ test("real Supabase restores between desktop and mobile, reconciles offline cart
     await expect(a.locator("#cartToggle")).toHaveText("Cart (0)");
   } finally {await desktop.close();await mobile.close();await edge?.close();}
 });
+
+test("email code entry uses the sign-in and verification endpoints",async({page})=>{
+  const requests=[];
+  const reply=(route,body,status=200)=>route.fulfill({status,json:body,headers:{"access-control-allow-origin":"*"}});
+  await page.route(/\/auth\/v1\/otp(?:\?|$)/,async route=>{
+    requests.push({action:"send",data:route.request().postDataJSON()});
+    await reply(route,{});
+  });
+  await page.route(/\/auth\/v1\/verify(?:\?|$)/,async route=>{
+    requests.push({action:"verify",data:route.request().postDataJSON()});
+    await reply(route,{code:"otp_expired",msg:"Test code expired"},403);
+  });
+  const address="shopper@example.com";
+  await page.goto("/");
+  await page.getByRole("button",{name:"Use a sign-in code"}).click();
+  await page.getByLabel("Email",{exact:true}).fill(address);
+  await page.getByRole("button",{name:"Send code",exact:true}).click();
+  await expect(page.locator("#authStatus")).toContainText("Check your email");
+  await page.getByLabel("Email code",{exact:true}).fill("12ab3456");
+  await expect(page.getByLabel("Email code",{exact:true})).toHaveValue("1234");
+  await page.getByLabel("Email code",{exact:true}).fill("123456");
+  await expect(page.locator("#emailCodeDisplay")).toHaveText("123456");
+  await page.getByRole("button",{name:"Verify code",exact:true}).click();
+  await expect(page.locator("#authStatus")).toContainText("Test code expired");
+  expect(requests).toEqual([
+    {action:"send",data:expect.objectContaining({email:address,create_user:false})},
+    {action:"verify",data:expect.objectContaining({email:address,token:"123456",type:"email"})},
+  ]);
+  await expect(page.locator("#storefront")).toBeHidden();
+});

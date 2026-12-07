@@ -177,3 +177,25 @@ test("product photo, color, size and cart stay on the same variant",async({page}
   await expect(page.locator("#cartItems")).toContainText("White / Black");
   await expect(page.locator("#cartItems")).toContainText(size.replace(/^EU /,""));
 });
+
+test("command search navigates by keyboard and the chat shortcut fills the composer", async ({page})=>{
+  await page.goto("/");
+  await page.getByRole("button",{name:"Open command search"}).hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Open product search");
+  await page.keyboard.press("Control+k");
+  const search=page.getByRole("dialog",{name:"Search Switchyard"});
+  await expect(search).toBeVisible();
+  const query=search.getByRole("combobox");
+  await expect(query).toBeFocused();
+  await query.fill("blazer");
+  await expect(search.getByRole("option",{name:/Blazer/}).first()).toHaveAttribute("aria-selected","true");
+  await query.press("Enter");
+  await expect(search).toBeHidden();
+  await expect(page.locator("#detailTitle")).toHaveText("Blazer");
+  await expect(page.locator("#productHighlights .feature")).toHaveCount(4);
+  await page.getByRole("button",{name:"Shopping chat",exact:true}).click();
+  await page.getByRole("button",{name:"Laptops under ₹70,000",exact:true}).click();
+  await expect(page.locator("#shopChatInput")).toHaveValue("Laptops under ₹70,000");
+  await page.locator("#shopChatInput").press("Enter");
+  await expect(page.locator("#shopChatLog")).toContainText("From the demo catalog");
+});

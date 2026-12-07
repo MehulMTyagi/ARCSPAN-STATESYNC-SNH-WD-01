@@ -11,34 +11,42 @@
 </head>
 <body>
   <svg width="0" height="0" aria-hidden="true" class="catalogImageFilters">
-    <defs><filter id="catalogWhiteMatte" color-interpolation-filters="sRGB">
+    <defs>
+      <!-- Gooey filter adapted from Skiper UI, https://skiper-ui.com/v1/skiper64. -->
+      <filter id="SkiperGooeyFilter" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="4.4" result="blur"></feGaussianBlur>
+        <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -7" result="gooey"></feColorMatrix>
+        <feBlend in="SourceGraphic" in2="gooey"></feBlend>
+      </filter>
+      <filter id="catalogWhiteMatte" color-interpolation-filters="sRGB">
       <feColorMatrix in="SourceGraphic" type="matrix" result="matte" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -.2126 -.7152 -.0722 0 1"/>
       <feComponentTransfer in="matte" result="cutout"><feFuncA type="linear" slope="12" intercept="-.95"/></feComponentTransfer>
       <feComposite in="SourceGraphic" in2="cutout" operator="in"/>
     </filter></defs>
   </svg>
   <main id="accessScreen" class="access-screen" aria-labelledby="accessTitle">
-    <div class="access-layout">
+    <div class="access-layout wallet-login">
     <section class="access-card">
       <div class="access-brand">Switchyard<span>.</span></div>
       <h1 id="accessTitle">Sign in to Switchyard</h1>
       <p>Use the same email on any device to pick up where you left off.</p>
       <p id="authStatus" role="status">Checking your session…</p>
       <form id="authForm" class="auth" hidden>
-        <label>Email <input name="email" type="email" autocomplete="username" required></label>
-        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <label class="credential-field">Email <input name="email" type="email" autocomplete="username" required></label>
+        <label class="credential-field" id="passwordField">Password <input name="password" type="password" autocomplete="current-password" required></label>
         <button type="submit" value="login" class="primary access-submit">Sign in <span aria-hidden="true">→</span></button>
-        <p class="access-register">New to Switchyard? <button type="submit" value="register">Create account</button></p>
+        <p class="access-register"><button type="button" id="emailCodeMode" aria-pressed="false">Use a sign-in code</button> <button type="submit" id="registerAction" value="register">Create account</button></p>
+        <div id="emailCodeField" hidden>
+          <label for="emailCode">Email code</label>
+          <div class="code-input">
+            <input id="emailCode" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}">
+            <div id="emailCodeDisplay" class="code-display" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          </div>
+          <button type="button" id="resendCode">Send another code</button>
+        </div>
       </form>
       <noscript>Enable JavaScript to sign in.</noscript>
     </section>
-    <div class="access-art" aria-hidden="true">
-      <div class="access-products">
-        <img class="access-laptop" src="/img/catalog/asus-zenbook-14-oled.webp" width="480" height="300" alt="">
-        <img class="access-bag" src="/img/catalog/aer-travel-pack-4-28l.webp" width="260" height="330" alt="">
-        <img class="access-shoe" src="/img/blazer.png" width="350" height="270" alt="">
-      </div>
-    </div>
     </div>
   </main>
 
@@ -51,6 +59,7 @@
         <button type="submit" class="searchSubmit" aria-label="Search"><img src="/img/search.png" width="20" height="20" alt=""></button>
       </form>
       <div class="header-links">
+        <button type="button" id="commandOpen" class="basketButton" aria-haspopup="dialog" aria-controls="commandSearch" data-tooltip="Open product search" aria-label="Open command search"><kbd>Ctrl K</kbd><img src="/img/search.png" width="16" height="16" alt=""></button>
         <button id="syncToggle" class="basketButton" data-action="sync" aria-haspopup="dialog" aria-controls="syncDialog"><span id="syncIndicator" aria-hidden="true"></span>StateSync</button>
         <button id="cartToggle" class="basketButton" data-action="cart">Cart (0)</button>
         <button type="button" class="limitedOffer" data-action="store-picks">Store picks</button>
@@ -132,6 +141,14 @@
     </section>
   </main>
 
+  <dialog class="panel commerce-panel command-panel" id="commandSearch" aria-labelledby="commandTitle">
+    <div class="section-bar"><h2 id="commandTitle">Search Switchyard</h2><button type="button" data-close="commandSearch">Close</button></div>
+    <label class="command-field" for="commandQuery">Find a product
+      <input id="commandQuery" type="search" role="combobox" aria-expanded="true" aria-controls="commandResults" autocomplete="off" placeholder="Try Air Force or Travel Pack">
+    </label>
+    <div id="commandResults" role="listbox" aria-label="Product suggestions"></div>
+    <p class="command-shortcuts"><kbd>↑</kbd> <kbd>↓</kbd> Navigate <kbd>Enter</kbd> Select <kbd>Esc</kbd> Close</p>
+  </dialog>
   <dialog class="panel commerce-panel" id="cartDialog" aria-labelledby="cartTitle">
     <div class="section-bar"><h2 id="cartTitle">Your cart</h2><button data-close="cartDialog" aria-label="Close cart">Close</button></div>
     <div id="cartItems"></div>
@@ -227,14 +244,21 @@
             </div>
         </div>
     </footer>
-    <button type="button" id="shopChatToggle" aria-label="Shopping chat" aria-controls="shopChat" aria-expanded="false">
+    <div class="chat-dock">
+    <div class="chat-gooey" aria-hidden="true"><i></i><i></i></div>
+    <button type="button" id="shopChatToggle" data-tooltip="Ask the shopping assistant" aria-label="Shopping chat" aria-controls="shopChat" aria-expanded="false">
         <span class="shopChatGlyph" aria-hidden="true"></span>
     </button>
+    </div>
     <section id="shopChat" aria-labelledby="shopChatTitle" hidden>
         <header class="shopChatHeader">
             <div><h2 id="shopChatTitle">Shopping chat</h2><span id="shopChatMode" hidden></span></div>
             <button type="button" id="shopChatClose" aria-label="Close shopping chat">✕</button>
         </header>
+        <div class="chat-suggestions" aria-label="Suggested questions">
+            <button type="button" data-ask="Laptops under ₹70,000">Laptops under ₹70,000</button>
+            <button type="button" data-ask="What is the price of the ASUS Zenbook 14 OLED?">Ask about the Zenbook</button>
+        </div>
         <div id="shopChatLog" role="log" aria-live="polite" aria-label="Conversation" tabindex="0"></div>
         <form id="shopChatForm">
             <label for="shopChatInput">What are you shopping for?</label>
@@ -246,6 +270,7 @@
         </form>
     </section>
   </div>
+  <span id="interactionTooltip" role="tooltip" hidden></span>
   <script type="module" src="/storefront.js?v=__BUILD__"></script>
 </body>
 </html>

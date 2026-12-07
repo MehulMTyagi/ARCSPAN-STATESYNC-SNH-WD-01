@@ -33,6 +33,7 @@ The browser sends the affected fields, observed values, device and session IDs, 
 
 ```sh
 npm ci
+npm run dev
 npm run lint
 npm run typecheck
 npm run test:unit
@@ -77,3 +78,11 @@ In that hosted test run the desktop snapshot measured **785 bytes**, capture **3
 The storefront build and StateSync acceptance tests are ready for a controlled demo using a confirmed account. Public signup email delivery and its redirect allowlist need production dashboard setup. The existing repository and Vercel domain are retained. The database migration only adds StateSync resources, without deleting existing user data.
 
 The sign-in layout adapts [E-commerce Login UI by Prabhatsinh Rathod](https://www.figma.com/community/file/1054719955443726102/e-commerce-login-ui), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Switchyard uses its own typography, colors, catalog imagery and authentication flow.
+
+## Skiper interaction update
+
+The Next.js App Router serves the storefront and exports to `out/` for Vercel. TypeScript modules in `components/` manage shared search, motion, tooltips and numeric code entry. Tailwind provides shell utilities. The existing StateSync client owns the storefront DOM inside its Next.js boundary so the shopping session still works in the service worker’s offline shell. The local Playwright fixture serves `public/` only for guest storage tests.
+
+Email code sign-in uses the existing Supabase project. To deliver numeric codes for existing accounts, configure the Magic Link email template to include `{{ .Token }}` and configure public SMTP delivery. Password sign-in remains available.
+
+See [design-qa.md](design-qa.md) for component coverage, source access, and verification.

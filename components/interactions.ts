@@ -1,0 +1,137 @@
+type CatalogItem = { id: string | number; name: string; group: string; brand?: string };
+
+const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T | null;
+
+export function mountCommandSearch(products: Iterable<CatalogItem>, browse: (query: string) => void) {
+  const dialog = byId<HTMLDialogElement>("commandSearch");
+  const field = byId<HTMLInputElement>("commandQuery");
+  const list = byId("commandResults");
+  const open = byId<HTMLButtonElement>("commandOpen");
+  if (!dialog || !field || !list || !open) return;
+  const catalog = [...products];
+  let rows: HTMLButtonElement[] = [];
+  let activeIndex = 0;
+
+  function select(index: number) {
+    activeIndex = index;
+    rows.forEach((row, i) => row.setAttribute("aria-selected", String(index === i)));
+    field!.setAttribute("aria-activedescendant", rows[index]?.id ?? "");
+    rows[index]?.scrollIntoView({ block: "nearest" });
+  }
+
+  function render() {
+    const query = field!.value.trim().toLowerCase();
+    const terms = query.split(/\s+/).filter(Boolean);
+    const matches = catalog.filter(item =>
+      terms.every(term => [item.name, item.brand, item.group].join(" ").toLowerCase().includes(term))
+    ).slice(0, 7);
+    rows = matches.map((item, i) => {
+      const row = document.createElement("button");
+      const kind = document.createElement("small");
+      row.type = "button";
+      row.id = "command-option-" + i;
+      row.tabIndex = -1;
+      row.dataset.product = String(item.id);
+      row.setAttribute("role", "option");
+      kind.textContent = item.group;
+      row.append(item.name, kind);
+      row.addEventListener("click", () => dialog!.close());
+      return row;
+    });
+    const browseAll = document.createElement("button");
+    browseAll.type = "button";
+    browseAll.id = "command-browse-results";
+    browseAll.tabIndex = -1;
+    browseAll.setAttribute("role", "option");
+    browseAll.textContent = field!.value.trim() ? "Search all results for “" + field!.value.trim() + "”" : "Browse the catalog";
+    browseAll.addEventListener("click", () => { dialog!.close(); browse(field!.value.trim()); });
+    rows.push(browseAll);
+    list!.replaceChildren(...rows);
+    select(0);
+  }
+
+  function show() {
+    if (dialog!.open || byId("storefront")?.inert) return;
+    field!.value = byId<HTMLInputElement>("searchInput")?.value ?? "";
+    dialog!.showModal();
+    render();
+    field!.focus();
+  }
+  open.addEventListener("click", show);
+  document.addEventListener("keydown", event => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k" && !byId("storefront")?.inert) {
+      event.preventDefault();
+      if (dialog.open) dialog.close();
+      else if (!document.querySelector("dialog[open]")) show();
+    }
+  });
+  field.addEventListener("input", render);
+  field.addEventListener("keydown", event => {
+    if (event.isComposing) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      select((activeIndex + (event.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length);
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      rows[activeIndex]?.click();
+    }
+  });
+  dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+}
+
+export function mountReveal(section: HTMLElement) {
+  if (!("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) if (entry.isIntersecting) {
+      entry.target.classList.add("feature-in-view");
+      observer.unobserve(entry.target);
+    }
+  }, { threshold: .22 });
+  return () => {
+    observer.disconnect();
+    for (const [index, card] of [...section.children].entries()) {
+      const element = card as HTMLElement;
+      element.style.setProperty("--reveal-index", String(index));
+      observer.observe(element);
+    }
+  };
+}
+
+export function mountTooltips(scope: HTMLElement) {
+  const tooltip = byId("interactionTooltip");
+  if (!tooltip) return;
+  let trigger: HTMLElement | null = null;
+  const show = (target: HTMLElement) => {
+    trigger = target;
+    tooltip.textContent = target.dataset.tooltip ?? "";
+    tooltip.hidden = false;
+    target.setAttribute("aria-describedby",tooltip.id);
+    const bounds = target.getBoundingClientRect();
+    const width = tooltip.offsetWidth;
+    tooltip.style.left = Math.max(8, Math.min(innerWidth-width-8, bounds.left+(bounds.width-width)/2)) + "px";
+    tooltip.style.top = (bounds.top > 60 ? bounds.top-tooltip.offsetHeight-9 : bounds.bottom+9) + "px";
+    tooltip.dataset.below = String(bounds.top <= 60);
+  };
+  const hide = () => {
+    trigger?.removeAttribute("aria-describedby");
+    tooltip.hidden = true;
+    trigger = null;
+  };
+  scope.addEventListener("pointerover", event => {
+    if (event.pointerType === "touch") return;
+    const target = (event.target as HTMLElement).closest<HTMLElement>("[data-tooltip]");
+    if (target && target !== trigger) show(target);
+  });
+  scope.addEventListener("pointerout", event => {
+    if (trigger && !trigger.contains(event.relatedTarget as Node | null)) hide();
+  });
+  scope.addEventListener("focusin", event => {
+    const target = (event.target as HTMLElement).closest<HTMLElement>("[data-tooltip]");
+    if (target) show(target);
+  });
+  scope.addEventListener("focusout", hide);
+  scope.addEventListener("keydown", event => { if (event.key === "Escape") hide(); });
+  window.addEventListener("scroll",hide,{capture:true,passive:true});
+  window.addEventListener("resize",hide);
+}

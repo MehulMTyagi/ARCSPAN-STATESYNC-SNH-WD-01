@@ -166,6 +166,20 @@ export class StateSync extends EventTarget {
     return Boolean(data.session);
   }
 
+  async sendEmailCode(email) {
+    if (!this.client) throw new Error("Sign-in is unavailable.");
+    const {error}=await this.client.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:location.origin}});
+    if (error) throw error;
+  }
+
+  async verifyEmailCode(email,token) {
+    if (!this.client) throw new Error("Sign-in is unavailable.");
+    const {data,error}=await this.client.auth.verifyOtp({email,token,type:"email"});
+    if (error) throw error;
+    if (data.session && this.account?.id !== data.session.user.id) await this.switchTo(data.session.user);
+    return Boolean(data.session);
+  }
+
   async signOut() {
     if (!this.client) return;
     this.signingOut = true;

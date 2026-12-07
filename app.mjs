@@ -1,3 +1,5 @@
+import { mountCommandSearch, mountReveal, mountTooltips } from "./components/interactions.ts";
+import { mountCodeDisplay, mountSmoothCaret } from "./components/inputs.ts";
 import { StateSync, defaultVariant, checkoutLines } from "./statesync-browser.mjs";
 import { mountShoppingChat } from "./shopping-chat.mjs";
 import { items, cartLines, initial, sku, parseSku, anchors, validValue } from "./statesync-state.mjs";
@@ -15,7 +17,7 @@ const words = text=>String(text||"").toLowerCase().match(/[a-z0-9]+/g)||[];
 const button = (text,attrs="")=>'<button type="button" '+attrs+'>'+html(text)+'</button>';
 let suppressScroll=false, scrollTimer, ready=false, checkoutNotice="", lastScrollKey="";
 let lastTabSignature="", lastCarouselGroup=null, touchStart=null, signingIn=false;
-let authNotice="";
+let authNotice="", codeMode=false, codeEmail="";
 let linkProduct=new URLSearchParams(location.search).get("product");
 
 function notice(text) { el("shopNotice").textContent=text; el("shopNotice").hidden=!text; }
@@ -149,6 +151,7 @@ function renderProduct(state,p) {
   const featured=[...selected,...rows.map(([key])=>key).filter(key=>!selected.includes(key))].slice(0,4).map(key=>[key,indexed.get(key)]);
   el("productHighlights").innerHTML=featured.map(([key,value],index)=>'<div class="feature"><span class="featureGlyph" aria-hidden="true">'+
     ["▣","↔","◇","▤"][index]+'</span><span class="featureTitle">'+html(key)+'</span><span class="featureDesc">'+html(value)+'</span></div>').join("");
+  refreshFeatures();
   el("overview").innerHTML=specList(featured);
   el("facts").innerHTML=specList(rows);
   el("specAccordion").open=state.nav.open;
@@ -370,7 +373,7 @@ sync.addEventListener("change",event=>{
   const reason=event.detail, nav=s().nav;
   if(reason==="cleared") {
     ready=false;
-    for(const id of ["cartDialog","checkoutDialog","shortlistDialog","syncDialog"]) if(el(id).open) el(id).close();
+    for(const id of ["cartDialog","checkoutDialog","shortlistDialog","syncDialog","commandSearch"]) if(el(id).open) el(id).close();
     if(!el("shopChat").hidden) el("shopChatClose").click();
     el("shopChatLog").replaceChildren();
     el("shopChatInput").value="";
@@ -451,12 +454,14 @@ el("productHero").addEventListener("touchend",event=>{
   if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.4) nextProduct(dx<0?1:-1);
 },{passive:true});
 el("searchInput").addEventListener("input",event=>sync.change({draft:event.target.value},"Search draft"));
-el("searchForm").addEventListener("submit",async event=>{
-  event.preventDefault();
-  const query=el("searchInput").value.trim();
+async function browseQuery(query) {
   if(!validValue("query",query)) {notice("Search text contains unsupported characters or private information.");return;}
   await sync.change({query,draft:query,"filter.page":1,nav:{...initial().nav,route:"browse",anchor:"catalog"}},"Search performed",{immediate:true});
   scrollToAnchor("catalog"); focus(el("catalogTitle"));
+}
+el("searchForm").addEventListener("submit",event=>{
+  event.preventDefault();
+  browseQuery(el("searchInput").value.trim());
 });
 el("filterForm").addEventListener("submit",async event=>{
   event.preventDefault();
@@ -485,26 +490,70 @@ el("checkoutContent").addEventListener("change",e=>{
   if(e.target.id==="delivery"&&s().checkout) sync.change({checkout:{...s().checkout,delivery:e.target.value}},"Delivery option updated",{immediate:true});
 });
 el("largeText").addEventListener("change",e=>sync.change({appearance:e.target.checked},"Display preference updated"));
-el("authForm").addEventListener("submit",async e=>{
+const credentials=el("authForm"), codeInput=el("emailCode"), passwordInput=credentials.elements.namedItem("password");
+function showAuthMode(enabled) {
+  codeMode=enabled;
+  codeEmail="";
+  codeInput.value="";
+  codeInput.dispatchEvent(new Event("input"));
+  passwordInput.value="";
+  passwordInput.required=!enabled;
+  codeInput.required=false;
+  el("passwordField").hidden=enabled;
+  el("emailCodeField").hidden=true;
+  el("registerAction").hidden=enabled;
+  el("emailCodeMode").textContent=enabled?"Use a password":"Use a sign-in code";
+  el("emailCodeMode").setAttribute("aria-pressed",String(enabled));
+  credentials.querySelector(".access-submit").firstChild.textContent=enabled?"Send code ":"Sign in ";
+  authNotice="";
+  access();
+}
+el("emailCodeMode").addEventListener("click",()=>showAuthMode(!codeMode));
+el("resendCode").addEventListener("click",()=>{
+  codeEmail="";
+  codeInput.required=false;
+  credentials.requestSubmit();
+});
+credentials.elements.namedItem("email").addEventListener("input",()=>{
+  if(codeEmail) {
+    showAuthMode(true);
+  }
+});
+credentials.addEventListener("submit",async e=>{
   e.preventDefault();
   if(signingIn||sync.signingOut||!navigator.onLine||!sync.client) return;
   const form=e.target, data=new FormData(form), register=e.submitter?.value==="register";
-  const password=String(data.get("password"));
+  const password=String(data.get("password")), email=String(data.get("email")).trim();
   if(register && password.length<8) {
     authNotice="Choose a password with at least 8 characters.";
     access();
-    form.elements.namedItem("password").focus();
+    passwordInput.focus();
     return;
   }
   signingIn=true;
-  authNotice=register?"Creating your account…":"Signing in…";
+  authNotice=codeMode?(codeEmail?"Verifying code…":"Sending a sign-in code…"):register?"Creating your account…":"Signing in…";
+  if(!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    for(const field of form.querySelectorAll(".credential-field:not([hidden])")) {
+      field.animate([{ transform:"translateY(2px)", opacity:.72 },{transform:"translateY(0)",opacity:1}],240);
+    }
+  }
   access();
   try {
-    const signed=await sync.signIn(String(data.get("email")).trim(),password,register);
-    authNotice=signed?"":"Check your email to confirm your account, then sign in.";
-    if(signed) form.reset();
+    if(codeMode && !codeEmail) {
+      await sync.sendEmailCode(email);
+      codeEmail=email;
+      el("emailCodeField").hidden=false;
+      codeInput.required=true;
+      credentials.querySelector(".access-submit").firstChild.textContent="Verify code ";
+      authNotice="Check your email for a code or sign-in link.";
+      codeInput.focus();
+    } else {
+      const signed=codeMode ? await sync.verifyEmailCode(codeEmail,codeInput.value) : await sync.signIn(email,password,register);
+      authNotice=signed?"":"Check your email to confirm your account, then sign in.";
+      if(signed) {form.reset();showAuthMode(false);}
+    }
   } catch(error) {authNotice=error.message;}
-  finally {signingIn=false;form.elements.namedItem("password").value="";access();}
+  finally {signingIn=false;passwordInput.value="";access();}
 });
 document.addEventListener("click",async event=>{
   const target=event.target.closest?.("button");
@@ -580,6 +629,11 @@ const featured=["asus-zenbook-14-oled","aer-travel-pack-4-28l","1"].map(id=>item
 const pickDescriptions=["A portable 14-inch laptop for work and study.","28 L of organized carry with room for a laptop.","An ankle-strap classic from our original sneaker lineup."];
 el("homePicks").innerHTML=featured.map((item,index)=>pick(item,pickDescriptions[index])).join("");
 el("homeArt").innerHTML=featured.map(item=>'<span class="introCutout '+item.group+'"><img alt="" src="'+html(path(item.img))+'"></span>').join("");
+const refreshFeatures=mountReveal(el("productHighlights"));
+mountCommandSearch(items.values(),browseQuery);
+mountSmoothCaret();
+mountTooltips(el("storefront"));
+mountCodeDisplay(codeInput,el("emailCodeDisplay"));
 mountShoppingChat({items,current,categories,money,facts});
 sync.init().catch(error=>{
   ready=true;
