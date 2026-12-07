@@ -9,7 +9,7 @@ const testBundle = guest && (await build({
   define:{STATE_SYNC_CONFIG:"{}",STATE_SYNC_GUEST_TEST:"true"}
 })).outputFiles[0].contents;
 const root = path.resolve(guest?"public":"out");
-const types = { ".js":"text/javascript", ".html":"text/html; charset=utf-8", ".css":"text/css", ".webp":"image/webp", ".png":"image/png" };
+const types = { ".js":"text/javascript", ".html":"text/html; charset=utf-8", ".css":"text/css", ".webp":"image/webp", ".png":"image/png", ".svg":"image/svg+xml" };
 http.createServer(async (req,res) => {
   const pathname = new URL(req.url,"http://localhost").pathname;
   const target = path.resolve(root,"." + (pathname === "/" ? "/index.html" : pathname));

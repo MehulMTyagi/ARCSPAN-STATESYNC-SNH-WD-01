@@ -3,6 +3,17 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+async function choose(page,label,choice) {
+  await page.getByRole("button",{name:label,exact:true}).click();
+  const options=page.getByRole("listbox",{name:label,exact:true});
+  if(typeof choice==="number") await options.getByRole("option").nth(choice).click();
+  else await options.getByRole("option",{name:choice,exact:true}).click();
+}
+async function openStateSync(page) {
+  await page.locator("#accountMenuTrigger").click();
+  await page.locator("#syncToggle").click();
+}
+
 const test=base;
 async function search(page, query) {
   await page.getByRole("searchbox",{name:"Search products"}).fill(query);
@@ -18,7 +29,7 @@ async function beginReview(page, resume = false) {
   await page.locator("#cartToggle").click();
   await page.getByRole("button",{name:resume?"Resume demo checkout":"Start demo checkout",exact:true}).click();
   if(!resume) {
-    await page.getByRole("combobox",{name:"Delivery option"}).selectOption("pickup");
+    await choose(page,"Delivery option","Pickup preview");
     await page.getByRole("button",{name:"Review demo order"}).click();
   }
   await expect(page.getByRole("button",{name:"Complete demo order"})).toBeVisible();
@@ -30,7 +41,7 @@ test("refresh restores results, filters, search draft, product variant, comparis
   await filter(page,"Min price (₹)",10000);
   await page.locator("#results").getByRole("button",{name:"View Travel Pack 4 28L"}).click();
   await expect(page.locator("#productTitle")).toHaveText("Travel Pack 4 28L");
-  await page.getByRole("combobox",{name:"Color",exact:true}).selectOption({label:"Navy"});
+  await choose(page,"Color","Navy");
   await page.getByLabel("Quantity",{exact:true}).fill("2");
   await page.getByLabel("Quantity",{exact:true}).press("Tab");
   await page.getByRole("button",{name:"Specifications",exact:true}).click();
@@ -43,7 +54,7 @@ test("refresh restores results, filters, search draft, product variant, comparis
   await beginReview(page);
   await page.reload();
   await expect(page.locator("#productTitle")).toHaveText("Travel Pack 4 28L");
-  await expect(page.getByRole("combobox",{name:"Color",exact:true}).locator("option:checked")).toHaveText("Navy");
+  await expect(page.locator("#color option:checked")).toHaveText("Navy");
   await expect(page.getByRole("searchbox")).toHaveValue("unfinished draft");
   await expect(page.getByRole("button",{name:"Remove comparison",exact:true})).toBeVisible();
   await expect(page.getByRole("button",{name:"Back to results",exact:true})).toHaveCount(0);
@@ -111,14 +122,14 @@ test("recovers an older guest session and discards an unavailable product safely
   await page.reload();
   await expect(page.locator("#catalogTitle")).toContainText("travel pack");
   await expect(page.getByRole("button",{name:"Start new browsing"})).toHaveCount(0);
-  await page.locator("#syncToggle").click();
+  await openStateSync(page);
   await expect(page.getByRole("dialog",{name:"StateSync Manager"})).toBeVisible();
   await expect(page.locator("#syncConnection")).toHaveText("Online");
   await page.locator("#recoveryDetails summary").click();
   await expect(page.locator("#syncRecoverySummary")).toContainText("travel pack");
   await expect(page.getByRole("button",{name:"Resume session",exact:true})).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator("#syncToggle")).toBeFocused();
+  await expect(page.locator("#accountMenuTrigger")).toBeFocused();
   await rewrite({old,missing:true});
   await page.reload();
   await expect(page.locator("#home")).toBeVisible();
@@ -170,7 +181,7 @@ test("product photo, color, size and cart stay on the same variant",async({page}
   await page.reload();
   await expect(page.locator("#color option:checked")).toHaveText("Green / White");
   await expect(page.locator("#detailImage")).toHaveAttribute("src","/img/blazer2.png");
-  await page.locator("#color").selectOption({label:"White / Black"});
+  await choose(page,"Color","White / Black");
   await expect(page.locator("#detailImage")).toHaveAttribute("src","/img/blazer.png");
   await expect(page.getByRole("button",{name:"White / Black",exact:true})).toHaveAttribute("aria-pressed","true");
   const size=await page.locator("#size option:checked").textContent();
@@ -188,7 +199,7 @@ test("command search navigates by keyboard and the chat shortcut fills the compo
   await searchBar.getByRole("searchbox").hover();
   await expect(page.getByRole("tooltip")).toHaveText("Open product search");
   await page.keyboard.press("Control+k");
-  const search=page.getByRole("dialog",{name:"Search Switchyard"});
+  const search=page.getByRole("dialog",{name:"Search Arcspan"});
   await expect(search).toBeVisible();
   const query=search.getByRole("combobox");
   await expect(query).toBeFocused();

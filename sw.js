@@ -1,7 +1,7 @@
 /* Service worker scope is the static storefront. Authentication traffic is never cached. */
 const CACHE = "switchyard-state-__BUILD__";
 const NEXT_ASSETS = /* NEXT_EXPORT_ASSETS */ [];
-const SHELL = ["/", "/index.html", "/style.css", "/storefront.js", "/img/slider-brick.jpg", "/img/search.png", "/img/akatab-400.woff2", "/img/akatab-700.woff2", "/img/catalog/asus-zenbook-14-oled.webp"];
+const SHELL = ["/", "/index.html", "/style.css", "/storefront.js", "/img/slider-brick.jpg", "/img/search.png", "/img/arcspan.svg", "/img/akatab-400.woff2", "/img/akatab-700.woff2", "/img/catalog/asus-zenbook-14-oled.webp"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll([...SHELL,...NEXT_ASSETS,"/style.css?v=__BUILD__","/storefront.js?v=__BUILD__"])).then(() => self.skipWaiting()));

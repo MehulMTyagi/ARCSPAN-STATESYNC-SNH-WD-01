@@ -1,4 +1,5 @@
 import { mountCommandSearch, mountFeatureCards, mountReveal, mountTooltips } from "./components/interactions.ts";
+import { mountDropdowns } from "./components/dropdowns.ts";
 import { mountCodeDisplay, mountSmoothCaret, vanishEmail } from "./components/inputs.ts";
 import { StateSync, defaultVariant, checkoutLines } from "./statesync-browser.mjs";
 import { mountShoppingChat } from "./shopping-chat.mjs";
@@ -57,9 +58,9 @@ function resultList(state) {
 function card(p) {
   return '<article class="card">'+
     '<button class="card-media" data-product="'+html(p.id)+'" aria-label="View '+html(p.name)+'"><img src="'+html(path(p.img))+'" alt="" loading="lazy"></button>'+
-    '<div class="card-copy"><small>'+html(categories[p.group])+'</small><h3>'+html(p.name)+'</h3><p>'+html(money(p.price))+
-    '</p><div class="actions">'+button("Compare",'data-compare="'+html(p.id)+'" aria-pressed="'+s().compare.includes(p.id)+'"')+
-    button(s().shortlist.includes(p.id)?"Saved":"Shortlist",'data-save="'+html(p.id)+'" aria-pressed="'+s().shortlist.includes(p.id)+'"')+'</div></div></article>';
+    '<div class="card-copy"><small>'+html(p.brand||categories[p.group])+' <span>· '+html(categories[p.group])+'</span></small><h3>'+html(p.name)+'</h3><p>'+html(money(p.price))+
+    '</p><div class="actions">'+button("Compare",'class="motion-action icon-compare" data-compare="'+html(p.id)+'" aria-pressed="'+s().compare.includes(p.id)+'"')+
+    button(s().shortlist.includes(p.id)?"Saved":"Shortlist",'class="motion-action icon-save" data-save="'+html(p.id)+'" aria-pressed="'+s().shortlist.includes(p.id)+'"')+'</div></div></article>';
 }
 function renderFilters(state) {
   const form=el("filterForm");
@@ -75,7 +76,7 @@ function renderCatalog(state) {
   const list=resultList(state), count=Math.max(1,Math.ceil(list.length/8)), page=Math.min(count,state["filter.page"]);
   el("catalogTitle").textContent=state.query ? 'Results for "'+state.query+'"' : categories[state.nav.department]||"All products";
   el("resultsCount").textContent=list.length ? list.length+" products · Page "+page+" of "+count : "No products match. Try a different search or filter.";
-  el("results").innerHTML=list.slice((page-1)*8,page*8).map(card).join("");
+  el("results").innerHTML=list.length?list.slice((page-1)*8,page*8).map(card).join(""):'<div class="results-empty"><strong>No matching products</strong><p>Try a different search or clear the active filters.</p><button type="button" class="motion-action" data-action="clear-filters">Clear filters</button></div>';
   el("pages").innerHTML=count===1?"":Array.from({length:count},(_,i)=>button(i+1,'data-page="'+(i+1)+'" '+(page===i+1?'aria-current="page" disabled':""))).join("");
   renderFilters(state);
 }
@@ -140,6 +141,7 @@ function renderProduct(state,p) {
   el("detailImage").src=img;
   el("detailImage").alt=p.name;
   el("detailTitle").textContent=p.name;
+  el("product").querySelector(".uiverse-buy").dataset.price=money(p.price);
   el("detailPrice").textContent=money(p.price);
   el("productDescription").textContent=p.take||[p.brand,p.design].filter(Boolean).join(" · ");
   el("departmentGuide").dataset.department=p.group;
@@ -213,7 +215,7 @@ function renderCheckout() {
     else if(el("checkoutDialog").open) el("checkoutDialog").close();
     return;
   }
-  if(content.contains(document.activeElement)&&document.activeElement===el("delivery")) return;
+  if(content.contains(document.activeElement)&&(document.activeElement===el("delivery")||document.activeElement.closest(".morph-select"))) return;
   const lines=Object.entries(checkout.lines);
   const total=lines.reduce((sum,[key,n])=>sum+(parseSku(key)?.product.price||0)*n,0);
   const base="<p>Demo total "+html(money(total))+"</p>";
@@ -225,6 +227,7 @@ function renderCheckout() {
     button("Edit delivery",'data-action="edit-checkout"')+button("Complete demo order",'data-action="complete" class="primary"'+
       (!navigator.onLine||sync.record.queue.some(op=>op.complete===checkout.id)?" disabled":""))+"</div>";
   if(el("delivery")) el("delivery").value=checkout.delivery;
+  refreshDropdowns(content);
 }
 function status() {
   if(!sync.db) return "Local storage unavailable";
@@ -310,8 +313,10 @@ function access() {
   const collapsed=waitingForSignIn && !loginOpen;
   el("walletLogin").dataset.expanded=String(!collapsed);
   el("authLauncher").setAttribute("aria-expanded",String(!collapsed));
+  el("authWelcome").hidden=!collapsed;
   el("authLauncher").hidden=!collapsed;
-  el("authPane").hidden=collapsed;
+  el("authLoader").hidden=waitingForSignIn;
+  el("authPane").hidden=!waitingForSignIn||collapsed;
   el("authBack").hidden=!waitingForSignIn;
   el("headerLogout").hidden=!account;
   el("headerLogout").disabled=sync.signingOut;
@@ -323,12 +328,13 @@ function access() {
     const message=!ready?"Checking your session…":account?"Restoring your shopping session…":
       authNotice||(!navigator.onLine?"Connect to the internet to sign in.":!sync.client?"Sign-in is unavailable on this deployment.":"");
     setText("authStatus",message);
+    if(!waitingForSignIn) setText("authLoaderStatus",message);
     for(const control of form.querySelectorAll("button")) control.disabled=signingIn||sync.signingOut||!navigator.onLine||!sync.client;
     if(wasOpen && collapsed) el("authLauncher").focus({preventScroll:true});
     else if(!wasFormOpen&&!form.hidden) form.elements.namedItem("email").focus({preventScroll:true});
   } else if(!wasOpen && !STATE_SYNC_GUEST_TEST) {
     if(ready) scrollToAnchor(s().nav.anchor,s().nav.offset);
-    focus(el("productTitle")||el("syncToggle"));
+    focus(el("product").hidden?el("accountMenuTrigger"):el("detailTitle"));
   }
 }
 function draw(reason) {
@@ -352,6 +358,7 @@ function draw(reason) {
   renderCart();
   if(el("checkoutDialog").open) renderCheckout();
   manager();
+  refreshDropdowns();
 }
 function dialog(id) {
   for(const item of document.querySelectorAll("dialog[open]")) if(item.id!==id) item.close();
@@ -618,7 +625,7 @@ document.addEventListener("click",async event=>{
     if(state.nav.route!=="home") await navigate("home",null,null,true);
     el("storePicks").scrollIntoView();
   }
-  else if(d.action==="sync") {manager();dialog("syncDialog");}
+  else if(d.action==="sync") {el("accountMenu").open=false;manager();dialog("syncDialog");}
   else if(d.action==="cart") {renderCart();dialog("cartDialog");}
   else if(d.action==="shortlist") {shortlist();dialog("shortlistDialog");}
   else if(d.action==="compare-current") await toggle("compare",p?.id,4);
@@ -656,6 +663,7 @@ document.addEventListener("click",async event=>{
   }
   else if(d.action==="sync-now") sync.schedule(0);
   else if(d.action==="logout") {
+    el("accountMenu").open=false;
     authNotice="Signing out…";
     loginOpen=false;
     try {await sync.signOut();authNotice="Signed out.";}
@@ -669,6 +677,17 @@ const featured=["asus-zenbook-14-oled","aer-travel-pack-4-28l","1"].map(id=>item
 const pickDescriptions=["A portable 14-inch laptop for work and study.","28 L of organized carry with room for a laptop.","An ankle-strap classic from our original sneaker lineup."];
 el("homePicks").innerHTML=featured.map((item,index)=>pick(item,pickDescriptions[index])).join("");
 el("homeArt").innerHTML=featured.map(item=>'<span class="introCutout '+item.group+'"><img alt="" src="'+html(path(item.img))+'"></span>').join("");
+const accountMenu=el("accountMenu");
+accountMenu.addEventListener("keydown",event=>{
+  if(event.key!=="Escape"||!accountMenu.open) return;
+  accountMenu.open=false;
+  el("accountMenuTrigger").focus({preventScroll:true});
+});
+document.addEventListener("pointerdown",event=>{
+  if(accountMenu.open&&!accountMenu.contains(event.target)) accountMenu.open=false;
+});
+el("syncDialog").addEventListener("close",()=>{if(!el("storefront").hidden) el("accountMenuTrigger").focus({preventScroll:true});});
+const refreshDropdowns=mountDropdowns(el("storefront"));
 const refreshFeatures=mountReveal(el("productHighlights"));
 mountFeatureCards(el("productHighlights"));
 mountCommandSearch(items.values(),browseQuery);

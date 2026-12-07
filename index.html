@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="Shop Switchyard and resume your shopping session across devices with StateSync.">
+  <meta name="description" content="Shop Arcspan and resume your shopping session across devices with StateSync.">
   <meta name="theme-color" content="#111111">
-  <title>Switchyard | StateSync Shopping</title>
+  <link rel="icon" type="image/svg+xml" href="/img/arcspan.svg">
+  <title>Arcspan | StateSync Shopping</title>
   <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css?v=__BUILD__">
 </head>
@@ -18,18 +19,37 @@
         <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -7" result="gooey"></feColorMatrix>
         <feBlend in="SourceGraphic" in2="gooey"></feBlend>
       </filter>
+      <filter id="dropdownGoo" x="-30%" y="-80%" width="160%" height="260%">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="blur"/>
+        <feColorMatrix in="blur" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7" result="goo"/>
+        <feBlend in="SourceGraphic" in2="goo"/>
+      </filter>
       <filter id="catalogWhiteMatte" color-interpolation-filters="sRGB">
       <feColorMatrix in="SourceGraphic" type="matrix" result="matte" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -.2126 -.7152 -.0722 0 1"/>
       <feComponentTransfer in="matte" result="cutout"><feFuncA type="linear" slope="12" intercept="-.95"/></feComponentTransfer>
       <feComposite in="SourceGraphic" in2="cutout" operator="in"/>
     </filter></defs>
   </svg>
-  <main id="accessScreen" class="access-screen" aria-label="Switchyard account">
-    <div class="access-layout wallet-login" id="walletLogin" data-expanded="true">
-    <button type="button" id="authLauncher" aria-controls="authPane" aria-expanded="false" hidden>Sign in</button>
-    <section class="access-card" id="authPane" aria-labelledby="accessTitle">
-      <div class="wallet-top"><div class="access-brand">Switchyard<span>.</span></div><button type="button" id="authBack" aria-label="Close sign-in form" hidden>×</button></div>
-      <h1 id="accessTitle">Sign in to Switchyard</h1>
+  <main id="accessScreen" class="access-screen" aria-label="Arcspan account">
+    <div class="account-shell">
+      <aside class="account-editorial">
+        <div class="brand-lockup"><img src="/img/arcspan.svg" alt="" width="44" height="44">Arcspan</div>
+        <div class="account-copy"><h2>Your shopping, in sync.</h2><p>Pick up your cart, shortlist and product choices on any device.</p></div>
+        <div class="account-art" aria-hidden="true"><img src="/img/catalog/asus-zenbook-14-oled.webp" alt=""><img src="/img/blazer.png" alt=""></div>
+      </aside>
+      <div class="access-layout wallet-login" id="walletLogin" data-expanded="true">
+        <section class="auth-loading" id="authLoader" aria-label="Loading your account">
+          <span class="auth-spinner" aria-hidden="true"></span>
+          <p id="authLoaderStatus" role="status">Checking your session…</p>
+        </section>
+        <section class="auth-welcome" id="authWelcome" hidden>
+          <h1>Welcome to Arcspan</h1>
+          <p>Sign in with your email to open the store and resume your session.</p>
+          <button type="button" id="authLauncher" aria-controls="authPane" aria-expanded="false" class="motion-action">Sign in <span aria-hidden="true">↗</span></button>
+        </section>
+    <section class="access-card" id="authPane" aria-labelledby="accessTitle" hidden>
+      <div class="wallet-top"><button type="button" id="authBack" aria-label="Close sign-in form" hidden>×</button></div>
+      <h1 id="accessTitle">Sign in to Arcspan</h1>
       <p>Use the same email on any device to pick up where you left off.</p>
       <p id="authStatus" role="status">Checking your session…</p>
       <form id="authForm" class="auth" hidden>
@@ -49,19 +69,23 @@
       <noscript>Enable JavaScript to sign in.</noscript>
     </section>
     </div>
+    </div>
   </main>
 
   <div id="storefront" hidden inert>
   <header id="shop" class="site-header">
     <div class="navTop">
-      <button class="shopHome" data-route="home" aria-label="Switchyard home">Switchyard</button>
+      <button class="shopHome" data-route="home" aria-label="Arcspan home"><img src="/img/arcspan.svg" alt="" width="34" height="34"><span>Arcspan</span></button>
       <form id="searchForm" class="search" role="search">
         <input id="searchInput" class="searchInput" type="search" aria-haspopup="dialog" aria-controls="commandSearch" aria-keyshortcuts="Control+K Meta+K" data-tooltip="Open product search" aria-label="Search products" placeholder="Search products..." maxlength="160">
         <button type="submit" class="searchSubmit" aria-label="Search"><img src="/img/search.png" width="20" height="20" alt=""></button>
         <kbd id="commandShortcut" aria-hidden="true">Ctrl K</kbd>
       </form>
       <div class="header-links">
-        <button id="syncToggle" data-tooltip="View session and devices" class="basketButton" data-action="sync" aria-haspopup="dialog" aria-controls="syncDialog"><span id="syncIndicator" aria-hidden="true"></span>StateSync</button>
+        <details class="account-menu" id="accountMenu">
+          <summary id="accountMenuTrigger">Account <span aria-hidden="true">⌄</span></summary>
+          <div class="account-menu-panel"><button id="syncToggle" class="motion-action" data-action="sync" aria-haspopup="dialog" aria-controls="syncDialog"><span id="syncIndicator" aria-hidden="true"></span>StateSync manager</button></div>
+        </details>
         <button id="headerLogout" class="basketButton" data-action="logout" hidden>Log out</button>
         <button id="cartToggle" data-tooltip="View items in your cart" class="basketButton" data-action="cart">Cart (0)</button>
         <button type="button" class="limitedOffer" data-action="store-picks">Store picks</button>
@@ -90,7 +114,8 @@
     </section>
 
     <section id="catalog" class="wrap catalog" aria-labelledby="catalogTitle" hidden>
-      <div class="section-bar"><h1 id="catalogTitle">Products</h1><div class="actions"><button data-route="compare" id="compareLink">Compare (0)</button><button data-action="shortlist" id="shortlistLink">Shortlist (0)</button></div></div>
+      <div class="section-bar catalog-heading"><div><h1 id="catalogTitle">Products</h1><p id="resultsCount" role="status"></p></div><div class="actions"><button data-route="compare" id="compareLink" class="motion-action">Compare (0)</button><button data-action="shortlist" id="shortlistLink" class="motion-action">Shortlist (0)</button></div></div>
+      <div class="catalog-workspace">
       <details id="filters"><summary>Filters and sorting</summary>
         <form id="filterForm" class="filters">
           <label>Min price (₹)<input name="min" type="number" min="0" max="1000000"></label>
@@ -101,10 +126,11 @@
           <label>Minimum bag capacity (L)<input name="capacity" type="number" min="1" max="100"></label>
           <label>Use<select name="use"></select></label>
           <label>Sort by<select name="sort"><option value="featured">Featured</option><option value="price-up">Price low to high</option><option value="price-down">Price high to low</option><option value="name">Name</option></select></label>
-          <div class="actions"><button type="submit">Apply filters</button><button type="button" data-action="clear-filters">Clear filters</button></div>
+          <div class="actions filter-actions"><button type="submit" class="primary motion-action">Apply filters</button><button type="button" class="motion-action" data-action="clear-filters">Clear filters</button></div>
         </form>
       </details>
-      <p id="resultsCount" role="status"></p><div class="grid" id="results"></div><nav id="pages" class="actions" aria-label="Result pages"></nav>
+      <div class="catalog-result-area"><div class="grid" id="results"></div><nav id="pages" class="actions" aria-label="Result pages"></nav></div>
+      </div>
     </section>
 
     <section id="product" aria-labelledby="detailTitle" hidden>
@@ -123,8 +149,10 @@
               <label id="sizeLabel">Size<select id="size"></select></label>
               <label>Quantity<input id="quantity" type="number" min="1" max="99" value="1"></label>
             </div>
-            <div class="actions purchase-actions"><button data-action="buy" class="productButton">Buy now</button><button data-action="add-cart" class="basketButton"><svg class="cart-action-icon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="cart-action-default" d="M3 4h2l3 11h10l2-8H6m3 12h.01M17 19h.01"/><path class="cart-action-check" d="m5 12 4 4L19 6"/></svg>Add to cart</button>
-              <button data-action="compare-current" id="compareCurrent">Add to comparison</button><button data-action="shortlist-current" id="shortlistCurrent">Save to shortlist</button></div>
+            <div class="actions purchase-actions"><!-- From Uiverse.io by JaydipPrajapati1910 - https://uiverse.io/JaydipPrajapati1910/quick-stingray-2
+              MIT License, Copyright (c) JaydipPrajapati1910 (Jaydip Prajapati) -->
+              <button type="button" data-action="buy" aria-label="Buy now" class="productButton uiverse-buy"><span class="uiverse-buy-frame"><span class="uiverse-buy-text">Buy now</span><span class="uiverse-buy-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="currentColor" width="24" height="24"><path d="M0 2.5A.5.5 0 0 1 .5 2H2a.5.5 0 0 1 .485.379L2.89 4H14.5a.5.5 0 0 1 .485.621l-1.5 6A.5.5 0 0 1 13 11H4a.5.5 0 0 1-.485-.379L1.61 3H.5a.5.5 0 0 1-.5-.5zM3.14 5l1.25 5h8.22l1.25-5H3.14zM5 13a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm-2 1a2 2 0 1 1 4 0 2 2 0 0 1-4 0zm9-1a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm-2 1a2 2 0 1 1 4 0 2 2 0 0 1-4 0z"/></svg></span></span></button><button data-action="add-cart" class="basketButton"><svg class="cart-action-icon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="cart-action-default" d="M3 4h2l3 11h10l2-8H6m3 12h.01M17 19h.01"/><path class="cart-action-check" d="m5 12 4 4L19 6"/></svg>Add to cart</button>
+              <button data-action="compare-current" id="compareCurrent" class="motion-action icon-compare">Add to comparison</button><button data-action="shortlist-current" id="shortlistCurrent" class="motion-action icon-save">Save to shortlist</button></div>
             <div id="specs" tabindex="-1">
               <div class="actions product-info-tabs" aria-label="Product information"><button data-tab="overview">Overview</button><button data-tab="specifications">Specifications</button></div>
               <div id="overview"></div><div id="specificationPanel" hidden><details id="specAccordion"><summary>Full specifications</summary><div id="facts"></div></details></div>
@@ -144,11 +172,11 @@
   </main>
 
   <dialog class="panel commerce-panel command-panel" id="commandSearch" aria-labelledby="commandTitle">
-    <h2 id="commandTitle" class="visually-hidden">Search Switchyard</h2>
+    <h2 id="commandTitle" class="visually-hidden">Search Arcspan</h2>
     <div class="command-entry">
       <img src="/img/search.png" width="19" height="19" alt="">
       <label class="command-field" for="commandQuery"><span class="visually-hidden">Find a product</span>
-        <input id="commandQuery" type="search" role="combobox" aria-expanded="true" aria-controls="commandResults" autocomplete="off" placeholder="Search Switchyard…">
+        <input id="commandQuery" type="search" role="combobox" aria-expanded="true" aria-controls="commandResults" autocomplete="off" placeholder="Search Arcspan…">
       </label>
       <button type="button" data-close="commandSearch" aria-label="Close search">Esc</button>
     </div>

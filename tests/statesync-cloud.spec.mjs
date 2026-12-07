@@ -1,5 +1,16 @@
 import { test, expect, chromium, firefox } from "@playwright/test";
 
+async function choose(page,label,choice) {
+  await page.getByRole("button",{name:label,exact:true}).click();
+  const options=page.getByRole("listbox",{name:label,exact:true});
+  if(typeof choice==="number") await options.getByRole("option").nth(choice).click();
+  else await options.getByRole("option",{name:choice,exact:true}).click();
+}
+async function openStateSync(page) {
+  await page.locator("#accountMenuTrigger").click();
+  await page.locator("#syncToggle").click();
+}
+
 const email=process.env.STATESYNC_TEST_EMAIL, password=process.env.STATESYNC_TEST_PASSWORD;
 const otherEmail=process.env.STATESYNC_TEST_OTHER_EMAIL, otherPassword=process.env.STATESYNC_TEST_OTHER_PASSWORD;
 test.skip(!email||!password||!otherEmail||!otherPassword,"Real Supabase test account credentials are required.");
@@ -8,7 +19,7 @@ async function signIn(page,emailAddress=email,pass=password) {
   const launcher=page.locator("#authLauncher");
   await expect(launcher).toBeVisible();
   await launcher.click();
-  await expect(page.getByRole("heading",{name:"Sign in to Switchyard"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Sign in to Arcspan"})).toBeVisible();
   await expect(page.locator("#storefront")).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(launcher).toBeFocused();
@@ -54,10 +65,10 @@ test("real Supabase restores between desktop and mobile, reconciles offline cart
     await synced(a);
 
     await a.locator("#results").getByRole("button",{name:"View Travel Pack 4 28L"}).click();
-    await a.getByRole("combobox",{name:"Color",exact:true}).selectOption({label:"Olive"});
+    await choose(a,"Color","Olive");
     await a.getByRole("button",{name:"Specifications",exact:true}).click();
     await a.getByRole("button",{name:"Buy now",exact:true}).click();
-    await a.getByRole("combobox",{name:"Delivery option"}).selectOption("pickup");
+    await choose(a,"Delivery option","Pickup preview");
     await a.getByRole("button",{name:"Review demo order"}).click();
     await expect(a.getByRole("button",{name:"Complete demo order"})).toBeVisible();
     await a.getByRole("button",{name:"Close checkout",exact:true}).click();
@@ -66,7 +77,7 @@ test("real Supabase restores between desktop and mobile, reconciles offline cart
     await b.goto(url.href);
     await signIn(b);
     await expect(b.locator("#productTitle")).toHaveText("Travel Pack 4 28L");
-    await expect(b.getByRole("combobox",{name:"Color",exact:true}).locator("option:checked")).toHaveText("Olive");
+    await expect(b.locator("#color option:checked")).toHaveText("Olive");
     await expect(b.locator("#specificationPanel")).toBeVisible();
     await b.locator("#cartToggle").click();
     await b.getByRole("button",{name:"Resume demo checkout",exact:true}).click();
@@ -80,7 +91,7 @@ test("real Supabase restores between desktop and mobile, reconciles offline cart
         await c.goto(url.href);
         await signIn(c);
         await expect(c.locator("#productTitle")).toHaveText("Travel Pack 4 28L");
-        await expect(c.getByRole("combobox",{name:"Color",exact:true}).locator("option:checked")).toHaveText("Olive");
+        await expect(c.locator("#color option:checked")).toHaveText("Olive");
       } finally {await crossBrowser.close();}
     }
 
@@ -97,7 +108,7 @@ test("real Supabase restores between desktop and mobile, reconciles offline cart
     await desktop.setOffline(false);
     await expect(a.locator("#syncStatus")).toContainText("Conflict detected",{timeout:30000});
     await expect(a.locator("#syncPending")).toHaveText("0",{timeout:30000});
-    await a.locator("#syncToggle").click();
+    await openStateSync(a);
     await a.locator("#conflictDetails summary").click();
     const conflict=a.locator("#conflictsList .sync-row").filter({has:a.getByText("filter.min",{exact:true})}).first();
     await expect(conflict).toContainText(String(baseline+200));
@@ -125,8 +136,8 @@ test("real Supabase restores between desktop and mobile, reconciles offline cart
     await price(b,newMin);
     await b.locator("#departments").getByRole("button",{name:"Shoes",exact:true}).click();
     await expect(b.locator("#size option").nth(1)).toBeAttached();
-    await b.locator("#color").selectOption({index:1});
-    await b.locator("#size").selectOption({index:1});
+    await choose(b,"Color",1);
+    await choose(b,"Size",1);
     const title = await b.locator("#productTitle").textContent();
     const [color,size] = await Promise.all([b.locator("#color").inputValue(),b.locator("#size").inputValue()]);
     await b.getByRole("searchbox").fill("shoe shopping draft");
@@ -148,7 +159,7 @@ test("real Supabase restores between desktop and mobile, reconciles offline cart
     await a.getByRole("button",{name:"Close cart",exact:true}).click();
     await search(a,"travel pack");
     await expect(a.getByLabel("Min price (₹)",{exact:true})).toHaveValue(String(newMin));
-    await a.locator("#syncToggle").click();
+    await openStateSync(a);
     await expect(a.locator("#syncOtherDevices")).not.toHaveText("0");
     await a.getByRole("button",{name:"Sign out",exact:true}).click();
     await expect(a.getByRole("button",{name:"Sign in",exact:true})).toBeVisible();

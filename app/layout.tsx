@@ -3,8 +3,9 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Switchyard | StateSync Shopping",
-  description: "Shop Switchyard and resume your shopping session across devices with StateSync.",
+  icons: { icon: "/img/arcspan.svg" },
+  title: "Arcspan | StateSync Shopping",
+  description: "Shop Arcspan and resume your shopping session across devices with StateSync.",
 };
 export const viewport: Viewport = { themeColor: "#111111" };
 

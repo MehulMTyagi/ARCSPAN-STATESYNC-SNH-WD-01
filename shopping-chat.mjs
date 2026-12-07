@@ -21,7 +21,7 @@ const simplify = value => value.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 
 export function catalogReply(text,{items,current,categories,money,facts}) {
   if(/\b(checkout|payment|shipping|delivery|returns|refund|inventory|stock)\b/i.test(text)) {
-    return {text:"Switchyard uses a demo checkout. The catalog lists demo prices and published specifications. Live stock, payment, delivery and returns aren’t available here.",picks:[]};
+    return {text:"Arcspan uses a demo checkout. The catalog lists demo prices and published specifications. Live stock, payment, delivery and returns aren’t available here.",picks:[]};
   }
   const normalized=simplify(text), queryTokens=new Set(normalized.split(" "));
   const wanted=searchableFields.filter(([phrase])=>phrase.test(text)).map(([,label])=>label);
@@ -97,7 +97,7 @@ export function mountShoppingChat(catalog) {
     toggle.hidden=open;
     toggle.setAttribute("aria-expanded",String(open));
     if(!open) { toggle.focus();return; }
-    if(!log.childElementCount) message("Ask me about products, prices, or specs in the Switchyard catalog.","Switchyard");
+    if(!log.childElementCount) message("Ask me about products, prices, or specs in the Arcspan catalog.","Arcspan");
     input.focus();
   }
   function setMenu(open,{focus=false}={}) {
@@ -153,7 +153,7 @@ export function mountShoppingChat(catalog) {
   function send(text) {
     message(text,"You");
     const reply=catalogReply(text,catalog);
-    message(reply.text,"Switchyard",reply.picks);
+    message(reply.text,"Arcspan",reply.picks);
     input.focus();
   }
   document.getElementById("shopChatForm").addEventListener("submit",event=>{
