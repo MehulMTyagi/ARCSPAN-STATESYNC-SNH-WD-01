@@ -1,8 +1,8 @@
 {
-  "name": "switchyard-statesync",
+  "name": "arcspan-statesync",
   "version": "1.0.0",
   "private": true,
-  "description": "Switchyard storefront with recoverable shopping sessions",
+  "description": "Arcspan storefront with recoverable shopping sessions",
   "devDependencies": {
     "@electric-sql/pglite": "0.6.1",
     "@eslint/js": "^9.39.5",
