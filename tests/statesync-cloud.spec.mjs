@@ -33,7 +33,7 @@ async function signIn(page,emailAddress=email,pass=password) {
 
 }
 async function search(page,query) {
-  await page.getByRole("searchbox").fill(query);
+  await page.getByRole("combobox").fill(query);
   await page.getByRole("button",{name:"Search",exact:true}).click();
   await expect(page.locator("#catalogTitle")).toContainText(query);
 }
@@ -139,7 +139,7 @@ test("real Supabase restores between desktop and mobile, reconciles offline cart
     await choose(b,"Size",1);
     const title = await b.locator("#productTitle").textContent();
     const [color,size] = await Promise.all([b.locator("#color").inputValue(),b.locator("#size").inputValue()]);
-    await b.getByRole("searchbox").fill("shoe shopping draft");
+    await b.getByRole("combobox").fill("shoe shopping draft");
     await synced(b);
     await b.reload();
     await expect(b.locator("#productTitle")).toHaveText(title);
@@ -152,7 +152,7 @@ test("real Supabase restores between desktop and mobile, reconciles offline cart
     await expect(a.locator("#productTitle")).toHaveText(title);
     await expect(a.locator("#color")).toHaveValue(color);
     await expect(a.locator("#size")).toHaveValue(size);
-    await expect(a.getByRole("searchbox")).toHaveValue("shoe shopping draft");
+    await expect(a.getByRole("combobox")).toHaveValue("shoe shopping draft");
     await a.locator("#cartToggle").click();
     await expect(a.locator("#cartItems")).toContainText("Travel Pack 4 28L");
     await a.getByRole("button",{name:"Close cart",exact:true}).click();

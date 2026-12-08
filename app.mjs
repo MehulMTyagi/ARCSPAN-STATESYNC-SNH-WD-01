@@ -124,8 +124,8 @@ function renderCarousel(p,img) {
   if(lastCarouselGroup!==p.group) {
     names.innerHTML=collection.map(item=>button(item.name,'class="menuItem" data-product="'+html(item.id)+'"')).join("");
     track.innerHTML=collection.map(item=>'<div class="sliderItem addedSlide" aria-hidden="true" inert>'+
-      '<img class="sliderImg" src="'+html(path(item.img))+'" alt="'+html(item.name)+'" loading="lazy">'+
-      '<div class="sliderBg"></div><div class="slide-info"><h1 class="sliderTitle">'+html(item.name)+'</h1><h2 class="sliderPrice">'+html(money(item.price))+
+      '<div class="slide-visual"><div class="sliderBg" aria-hidden="true"></div><img class="sliderImg" src="'+html(path(item.img))+
+      '" alt="'+html(item.name)+'" loading="lazy"></div><div class="slide-info"><h1 class="sliderTitle">'+html(item.name)+'</h1><h2 class="sliderPrice">'+html(money(item.price))+
       '</h2>'+carouselBuy(item)+'</div></div>').join("");
     track.style.transitionDuration="0s";
     lastCarouselGroup=p.group;
@@ -417,7 +417,8 @@ sync.addEventListener("change",event=>{
   const reason=event.detail, nav=s().nav;
   if(reason==="cleared") {
     ready=false;
-    for(const id of ["cartDialog","checkoutDialog","shortlistDialog","syncDialog","commandSearch"]) if(el(id).open) el(id).close();
+    for(const id of ["cartDialog","checkoutDialog","shortlistDialog","syncDialog"]) if(el(id).open) el(id).close();
+    closeSearch();
     if(!el("shopChat").hidden) el("shopChatClose").click();
     resetShoppingChat();
     el("shopChatLog").replaceChildren();
@@ -727,7 +728,7 @@ const refreshGallery=mountGallery(el("departmentGuide"));
 const refreshDropdowns=mountDropdowns(el("storefront"));
 const refreshFeatures=mountReveal(el("productHighlights"));
 mountFeatureCards(el("productHighlights"));
-mountCommandSearch(items.values(),browseQuery);
+const closeSearch=mountCommandSearch(items.values(),browseQuery);
 mountSmoothCaret();
 mountTooltips(el("storefront"));
 mountCodeDisplay(codeInput,el("emailCodeDisplay"));

@@ -15,7 +15,7 @@ async function openStateSync(page) {
 
 const test=base;
 async function search(page, query) {
-  await page.getByRole("searchbox",{name:"Search products"}).fill(query);
+  await page.getByRole("combobox",{name:"Search products"}).fill(query);
   await page.getByRole("button",{name:"Search",exact:true}).click();
   await expect(page.locator("#catalogTitle")).toContainText(query);
 }
@@ -50,12 +50,12 @@ test("refresh restores results, filters, search draft, product variant, comparis
   await expect(page.locator("#cartToggle")).toHaveAttribute("data-quantity","2");
   await page.locator("#specs").scrollIntoViewIfNeeded();
   await page.waitForTimeout(450);
-  await page.getByRole("searchbox").fill("unfinished draft");
+  await page.getByRole("combobox").fill("unfinished draft");
   await beginReview(page);
   await page.reload();
   await expect(page.locator("#productTitle")).toHaveText("Travel Pack 4 28L");
   await expect(page.locator("#color option:checked")).toHaveText("Navy");
-  await expect(page.getByRole("searchbox")).toHaveValue("unfinished draft");
+  await expect(page.getByRole("combobox")).toHaveValue("unfinished draft");
   await expect(page.getByRole("button",{name:"Remove comparison",exact:true})).toBeVisible();
   await expect(page.getByRole("button",{name:"Back to results",exact:true})).toHaveCount(0);
   await expect(page.locator("#specificationPanel")).toBeVisible();
@@ -204,15 +204,24 @@ test("command search navigates by keyboard and the chat shortcut fills the compo
   const searchBar=page.locator("#searchForm");
   await expect(searchBar.locator("kbd")).toHaveText("Ctrl K");
   await expect(page.locator("#commandOpen")).toHaveCount(0);
-  await searchBar.getByRole("searchbox").hover();
+  await searchBar.getByRole("combobox").hover();
   await expect(page.getByRole("tooltip")).toHaveText("Open product search");
   await page.keyboard.press("Control+k");
-  const search=page.getByRole("dialog",{name:"Search Arcspan"});
+  const search=page.getByRole("listbox",{name:"Product suggestions"});
   await expect(search).toBeVisible();
-  const query=search.getByRole("combobox");
+  const query=searchBar.getByRole("combobox");
   await expect(query).toBeFocused();
   await query.fill("blazer");
-  await expect(search.getByRole("option",{name:/Blazer/}).first()).toHaveAttribute("aria-selected","true");
+  const blazer=search.getByRole("option",{name:/Blazer/}).first();
+  await expect(blazer).toHaveAttribute("aria-selected","true");
+  await query.press("ArrowDown");
+  await expect(blazer).toHaveAttribute("aria-selected","false");
+  await query.press("ArrowUp");
+  await query.press("Escape");
+  await expect(search).toBeHidden();
+  await expect(query).toBeFocused();
+  await query.press("ArrowDown");
+  await expect(blazer).toHaveAttribute("aria-selected","true");
   await query.press("Enter");
   await expect(search).toBeHidden();
   await expect(page.locator("#detailTitle")).toHaveText("Blazer");
@@ -261,7 +270,9 @@ test("shortlist shows saved products, supports comparison, and returns focus aft
   await expect(dialog.getByRole("heading",{name:"No saved products yet"})).toBeVisible();
   await dialog.getByRole("button",{name:"Continue browsing"}).click();
   await page.locator("#departments").getByRole("button",{name:"Laptops",exact:true}).click();
-  const title=await page.locator("#detailTitle").textContent();
+  const productTitle=page.locator("#detailTitle");
+  await expect(productTitle).toHaveText(/\S/);
+  const title=await productTitle.textContent();
   await page.getByRole("button",{name:"Save to shortlist"}).click();
   await trigger.click();
   const entry=dialog.locator(".shortlist-card");

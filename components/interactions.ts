@@ -3,102 +3,136 @@ type CatalogItem = { id: string | number; name: string; group: string; brand?: s
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T | null;
 
 export function mountCommandSearch(products: Iterable<CatalogItem>, browse: (query: string) => void) {
-  const dialog = byId<HTMLDialogElement>("commandSearch");
-  const field = byId<HTMLInputElement>("commandQuery");
-  const list = byId("commandResults");
-  const open = byId<HTMLInputElement>("searchInput");
-  if (!dialog || !field || !list || !open) return;
-  const catalog = [...products];
+  const field=byId<HTMLInputElement>("searchInput")!;
+  const form=byId<HTMLFormElement>("searchForm")!;
+  const panel=byId("searchDropdown")!;
+  const list=byId("commandResults")!;
+  const empty=byId("searchEmpty")!;
+  const catalog=[...products];
+  const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
+  const departments:Record<string,string>={laptop:"Laptops",bag:"Bags",shoe:"Shoes",headphone:"Headphones",monitor:"Monitors"};
   if (/Mac|iPhone|iPad/.test(navigator.platform)) byId("commandShortcut")!.textContent="⌘ K";
-  let rows: HTMLButtonElement[] = [];
-  let activeIndex = 0;
+  let rows: HTMLButtonElement[]=[];
+  let activeIndex=0;
 
-  function select(index: number) {
-    activeIndex = index;
-    rows.forEach((row, i) => row.setAttribute("aria-selected", String(index === i)));
-    field!.setAttribute("aria-activedescendant", rows[index]?.id ?? "");
-    rows[index]?.scrollIntoView({ block: "nearest" });
+  function activate(index: number, reveal=false) {
+    activeIndex=index;
+    rows.forEach((row,i)=>row.setAttribute("aria-selected",String(index===i)));
+    const row=rows[index];
+    field.setAttribute("aria-activedescendant",row.id);
+    if(reveal) {
+      const viewport=list.getBoundingClientRect(), bounds=row.getBoundingClientRect();
+      if(bounds.top<viewport.top) list.scrollTop+=bounds.top-viewport.top;
+      if(bounds.bottom>viewport.bottom) list.scrollTop+=bounds.bottom-viewport.bottom;
+    }
   }
 
-  function render() {
-    const query = field!.value.trim().toLowerCase();
-    const terms = query.split(/\s+/).filter(Boolean);
-    const matches = catalog.filter(item =>
-      terms.every(term => [item.name, item.brand, item.group].join(" ").toLowerCase().includes(term))
-    ).slice(0, 7);
-    rows = matches.map((item, i) => {
-      const row = document.createElement("button");
-      const kind = document.createElement("small");
-      row.type = "button";
-      row.id = "command-option-" + i;
-      row.tabIndex = -1;
-      row.dataset.product = String(item.id);
-      row.setAttribute("role", "option");
-      kind.textContent = item.group;
-      row.append(item.name, kind);
-      row.addEventListener("click", () => dialog!.close());
-      return row;
+  function close() {
+    panel.hidden=true;
+    field.setAttribute("aria-expanded","false");
+    field.removeAttribute("aria-activedescendant");
+  }
+
+  function option(title: string, detail: string, index: number, product?: CatalogItem) {
+    const row=document.createElement("button");
+    row.type="button";
+    row.id="command-option-"+index;
+    row.tabIndex=-1;
+    row.setAttribute("role","option");
+    const text=document.createElement("span");
+    text.className="search-option-copy";
+    const label=document.createElement("strong");
+    label.textContent=title;
+    text.append(label);
+    if(detail) {
+      const meta=document.createElement("small");
+      meta.textContent=detail;
+      text.append(meta);
+    }
+    const check=document.createElement("span");
+    check.className="search-option-check";
+    check.setAttribute("aria-hidden","true");
+    check.textContent=product?"✓":"↗";
+    row.append(text,check);
+    if(product) row.dataset.product=String(product.id);
+    row.addEventListener("pointermove",event=>{
+      if(event.pointerType==="mouse"&&(event.movementX||event.movementY)&&index!==activeIndex) activate(index);
     });
-    const browseAll = document.createElement("button");
-    browseAll.type = "button";
-    browseAll.id = "command-browse-results";
-    browseAll.tabIndex = -1;
-    browseAll.setAttribute("role", "option");
-    browseAll.textContent = field!.value.trim() ? "Search all results for “" + field!.value.trim() + "”" : "Browse the catalog";
-    browseAll.addEventListener("click", () => { dialog!.close(); browse(field!.value.trim()); });
-    rows.push(browseAll);
-    list!.replaceChildren(...rows);
-    select(0);
+    row.addEventListener("mousedown",event=>event.preventDefault());
+    row.addEventListener("pointerdown",event=>{
+      if(reducedMotion.matches) return;
+      const box=row.getBoundingClientRect();
+      const ripple=document.createElement("span");
+      ripple.className="search-option-ripple";
+      ripple.setAttribute("aria-hidden","true");
+      const size=Math.hypot(box.width,box.height)*2;
+      Object.assign(ripple.style,{
+        width:size+"px",height:size+"px",left:(event.clientX-box.left)+"px",top:(event.clientY-box.top)+"px"
+      });
+      row.append(ripple);
+      const animation=ripple.animate([{transform:"translate(-50%,-50%) scale(.04)",opacity:.75},
+        {transform:"translate(-50%,-50%) scale(1)",opacity:0}],{duration:520,easing:"cubic-bezier(.2,0,0,1)"});
+      animation.onfinish=()=>ripple.remove();
+    });
+    row.addEventListener("click",()=>{
+      close();
+      if(!product) browse(field.value.trim());
+    });
+    return row;
   }
 
   function show() {
-    if (document.querySelector("dialog[open]") || byId("storefront")?.inert) return;
-    field!.value = open!.value;
-    const origin = byId("searchForm")?.getBoundingClientRect();
-    if (origin) {
-      const width = Math.min(420, innerWidth - 24, Math.max(300, origin.width + 44));
-      const left = Math.min(innerWidth - width - 12, Math.max(12, origin.left));
-      dialog!.style.setProperty("--search-width", width + "px");
-      dialog!.style.setProperty("--search-left", left + "px");
-      dialog!.style.setProperty("--search-top", Math.min(Math.max(12, origin.top), Math.max(12, innerHeight - 350)) + "px");
-    }
-    dialog!.showModal();
-    render();
-    field!.focus();
-    if (origin?.width && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const destination = dialog!.getBoundingClientRect();
-      const scale = Math.min(1, origin.width / destination.width);
-      dialog!.animate([
-        {transform: `scaleX(${scale})`, clipPath:"inset(0 0 calc(100% - 48px) 0 round 9px)"},
-        {transform:"none", clipPath:"inset(0 round 9px)"}
-      ], {duration:270,easing:"cubic-bezier(.22,.75,.24,1)"});
-    }
+    if (byId("storefront")?.inert || document.querySelector("dialog[open]")) return;
+    const terms=field.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const matches=catalog.filter(item=>{
+      const text=[item.name,item.brand,item.group,departments[item.group]].join(" ").toLowerCase();
+      return terms.every(term=>text.includes(term));
+    }).slice(0,7);
+    rows=matches.map((item,index)=>option(item.name,[departments[item.group],item.brand].filter(Boolean).join(" · "),index,item));
+    rows.push(option(terms.length?"Search all results for “"+field.value.trim()+"”":"Browse the catalog","",rows.length));
+    empty.hidden=matches.length>0;
+    list.replaceChildren(...rows);
+    list.scrollTop=0;
+    if(panel.hidden && !reducedMotion.matches) panel.animate([
+      {opacity:0,transform:"translateY(-5px) scaleY(.94)"},{opacity:1,transform:"none"}
+    ],{duration:260,easing:"cubic-bezier(.2,.8,.2,1)"});
+    panel.hidden=false;
+    field.setAttribute("aria-expanded","true");
+    activate(0);
   }
-  open.addEventListener("click", show);
-  document.addEventListener("keydown", event => {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k" && !byId("storefront")?.inert) {
+
+  field.addEventListener("focus",show);
+  field.addEventListener("click",()=>{if(panel.hidden)show();});
+  field.addEventListener("input",event=>{if(!(event instanceof InputEvent && event.isComposing)) show();});
+  field.addEventListener("compositionend",show);
+  form.addEventListener("submit",close);
+  form.addEventListener("focusout",event=>{if(!form.contains(event.relatedTarget as Node|null)) close();});
+  document.addEventListener("pointerdown",event=>{if(!form.contains(event.target as Node))close();});
+  document.addEventListener("keydown",event=>{
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase()==="k" && !byId("storefront")?.inert && !document.querySelector("dialog[open]")) {
       event.preventDefault();
-      if (dialog.open) dialog.close();
-      else if (!document.querySelector("dialog[open]")) show();
+      if(document.activeElement===field&&!panel.hidden) {close();return;}
+      field.scrollIntoView({block:"nearest",behavior:"instant"});
+      field.focus({preventScroll:true});
+      if(panel.hidden) show();
     }
   });
-  field.addEventListener("input", () => {
-    open.value=field.value;
-    open.dispatchEvent(new Event("input",{bubbles:true}));
-    render();
-  });
-  field.addEventListener("keydown", event => {
-    if (event.isComposing) return;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+  field.addEventListener("keydown",event=>{
+    if(event.isComposing) return;
+    const key=event.key;
+    if(key==="Escape"&&!panel.hidden) {
       event.preventDefault();
-      select((activeIndex + (event.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length);
-    }
-    if (event.key === "Enter") {
+      close();
+    } else if(key==="ArrowUp"||key==="ArrowDown") {
+      event.preventDefault();
+      if(panel.hidden) {show();return;}
+      activate((activeIndex+(key==="ArrowDown"?1:-1)+rows.length)%rows.length,true);
+    } else if(key==="Enter"&&!panel.hidden) {
       event.preventDefault();
       rows[activeIndex]?.click();
     }
   });
-  dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+  return close;
 }
 
 export function mountReveal(section: HTMLElement) {

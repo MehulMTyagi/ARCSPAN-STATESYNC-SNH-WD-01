@@ -77,9 +77,13 @@
     <div class="navTop">
       <button class="shopHome" data-route="home" aria-label="Arcspan home"><img src="/img/arcspan.svg" alt="" width="34" height="34"><span>Arcspan</span></button>
       <form id="searchForm" class="search" role="search">
-        <input id="searchInput" class="searchInput" type="search" aria-haspopup="dialog" aria-controls="commandSearch" aria-keyshortcuts="Control+K Meta+K" data-tooltip="Open product search" aria-label="Search products" placeholder="Search products..." maxlength="160">
+        <input id="searchInput" class="searchInput" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="commandResults" aria-keyshortcuts="Control+K Meta+K" data-tooltip="Open product search" aria-label="Search products" placeholder="Search products..." maxlength="160">
         <button type="submit" class="searchSubmit" aria-label="Search"><img src="/img/search.png" width="20" height="20" alt=""></button>
         <kbd id="commandShortcut" aria-hidden="true">Ctrl K</kbd>
+        <div class="search-dropdown" id="searchDropdown" hidden>
+          <p class="search-dropdown-empty" id="searchEmpty" role="status" hidden>No matching products.</p>
+          <div id="commandResults" role="listbox" aria-label="Product suggestions"></div>
+        </div>
       </form>
       <div class="header-links">
         <!-- Logout icon adapted from Skiper 42 Animated Icons. -->
@@ -179,19 +183,6 @@
     </section>
   </main>
 
-  <dialog class="panel commerce-panel command-panel" id="commandSearch" aria-labelledby="commandTitle">
-    <h2 id="commandTitle" class="visually-hidden">Search Arcspan</h2>
-    <div class="command-entry">
-      <img src="/img/search.png" width="19" height="19" alt="">
-      <label class="command-field" for="commandQuery"><span class="visually-hidden">Find a product</span>
-        <input id="commandQuery" type="search" role="combobox" aria-expanded="true" aria-controls="commandResults" autocomplete="off" placeholder="Search Arcspan…">
-      </label>
-      <button type="button" data-close="commandSearch" aria-label="Close search">Esc</button>
-    </div>
-    <p class="command-group" aria-hidden="true">Products</p>
-    <div id="commandResults" role="listbox" aria-label="Product suggestions"></div>
-    <p class="command-shortcuts"><kbd>↑</kbd> <kbd>↓</kbd> Navigate <kbd>Enter</kbd> Select <kbd>Esc</kbd> Close</p>
-  </dialog>
   <dialog class="panel commerce-panel" id="cartDialog" aria-labelledby="cartTitle">
     <div class="section-bar"><h2 id="cartTitle">Your cart</h2><button data-close="cartDialog" aria-label="Close cart">Close</button></div>
     <div id="cartItems"></div>
