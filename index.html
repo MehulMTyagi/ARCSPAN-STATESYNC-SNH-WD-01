@@ -80,7 +80,7 @@
         <input id="searchInput" class="searchInput" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="commandResults" aria-keyshortcuts="Control+K Meta+K" data-tooltip="Open product search" aria-label="Search products" placeholder="Search products..." maxlength="160">
         <button type="submit" class="searchSubmit" aria-label="Search"><img src="/img/search.png" width="20" height="20" alt=""></button>
         <kbd id="commandShortcut" aria-hidden="true">Ctrl K</kbd>
-        <div class="search-dropdown" id="searchDropdown" hidden>
+        <div class="search-dropdown" id="searchDropdown" hidden inert>
           <p class="search-dropdown-empty" id="searchEmpty" role="status" hidden>No matching products.</p>
           <div id="commandResults" role="listbox" aria-label="Product suggestions"></div>
         </div>
@@ -168,7 +168,7 @@
             <div class="actions purchase-actions"><!-- From Uiverse.io by JaydipPrajapati1910 - https://uiverse.io/JaydipPrajapati1910/quick-stingray-2
               MIT License, Copyright (c) JaydipPrajapati1910 (Jaydip Prajapati) -->
               <button type="button" data-action="buy" aria-label="Buy now" class="productButton uiverse-buy"><span class="uiverse-buy-frame"><span class="uiverse-buy-text">Buy now</span><span class="uiverse-buy-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="currentColor" width="24" height="24"><path d="M0 2.5A.5.5 0 0 1 .5 2H2a.5.5 0 0 1 .485.379L2.89 4H14.5a.5.5 0 0 1 .485.621l-1.5 6A.5.5 0 0 1 13 11H4a.5.5 0 0 1-.485-.379L1.61 3H.5a.5.5 0 0 1-.5-.5zM3.14 5l1.25 5h8.22l1.25-5H3.14zM5 13a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm-2 1a2 2 0 1 1 4 0 2 2 0 0 1-4 0zm9-1a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm-2 1a2 2 0 1 1 4 0 2 2 0 0 1-4 0z"/></svg></span></span></button><button data-action="add-cart" class="basketButton"><svg class="cart-action-icon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="cart-action-default" d="M3 4h2l3 11h10l2-8H6m3 12h.01M17 19h.01"/><path class="cart-action-check" d="m5 12 4 4L19 6"/></svg>Add to cart</button>
-              <button data-action="compare-current" id="compareCurrent" class="motion-action icon-compare">Add to comparison</button><button data-action="shortlist-current" id="shortlistCurrent" class="motion-action icon-save">Save to shortlist</button></div>
+              <button data-action="compare-current" id="compareCurrent" class="motion-action icon-compare" aria-pressed="false"><span>Add to comparison</span></button><button data-action="shortlist-current" id="shortlistCurrent" class="motion-action icon-save" aria-pressed="false"><span>Save to shortlist</span></button></div>
             <div id="specs" tabindex="-1">
               <div class="actions product-info-tabs" aria-label="Product information"><button data-tab="overview">Overview</button><button data-tab="specifications">Specifications</button></div>
               <div id="overview"></div><div id="specificationPanel" hidden><details id="specAccordion"><summary>Full specifications</summary><div id="facts"></div></details></div>
@@ -293,7 +293,7 @@
         <span class="shopChatGlyph" aria-hidden="true"></span>
     </button>
     </div>
-    <section id="shopChat" aria-labelledby="shopChatTitle" hidden>
+    <section id="shopChat" aria-labelledby="shopChatTitle" hidden inert>
         <header class="shopChatHeader">
             <div><h2 id="shopChatTitle">Shopping chat</h2><span id="shopChatMode" hidden></span></div>
             <button type="button" id="shopChatClose" aria-label="Close shopping chat">✕</button>

@@ -28,6 +28,7 @@ export function mountCommandSearch(products: Iterable<CatalogItem>, browse: (que
   }
 
   function close() {
+    panel.inert=true;
     panel.hidden=true;
     field.setAttribute("aria-expanded","false");
     field.removeAttribute("aria-activedescendant");
@@ -93,10 +94,8 @@ export function mountCommandSearch(products: Iterable<CatalogItem>, browse: (que
     empty.hidden=matches.length>0;
     list.replaceChildren(...rows);
     list.scrollTop=0;
-    if(panel.hidden && !reducedMotion.matches) panel.animate([
-      {opacity:0,transform:"translateY(-5px) scaleY(.94)"},{opacity:1,transform:"none"}
-    ],{duration:260,easing:"cubic-bezier(.2,.8,.2,1)"});
     panel.hidden=false;
+    panel.inert=false;
     field.setAttribute("aria-expanded","true");
     activate(0);
   }

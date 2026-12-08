@@ -107,6 +107,7 @@ export function mountShoppingChat(catalog) {
   function setOpen(open) {
     setMenu(false);
     panel.hidden=!open;
+    panel.inert=!open;
     toggle.hidden=open;
     toggle.setAttribute("aria-expanded",String(open));
     if(!open) { toggle.focus({preventScroll:true});return; }

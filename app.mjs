@@ -18,6 +18,15 @@ const path = file => file?.startsWith("./") ? "/"+file.slice(2) : "/img/"+file;
 const date = value=>value?new Date(value).toLocaleString():"None yet";
 const words = text=>String(text||"").toLowerCase().match(/[a-z0-9]+/g)||[];
 const button = (text,attrs="")=>'<button type="button" '+attrs+'>'+html(text)+'</button>';
+// Arrow reveal and settling motion adapted from Skiper UI Animated Icons 002.
+const shoppingIcons={
+  compare:'<path d="M8 8h11m-4-4 4 4-4 4M16 16H5m4-4-4 4 4 4"/><path class="compare-tail" d="M4 8h6M20 16h-6"/>',
+  save:'<path d="M6 5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v15l-6-4-6 4z"/>'
+};
+const shoppingIcon=kind=>'<svg class="shopping-action-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+shoppingIcons[kind]+'</svg>';
+const shoppingAction=(text,kind,attrs)=>'<button type="button" class="motion-action icon-'+kind+'" '+attrs+'>'+shoppingIcon(kind)+'<span>'+html(text)+'</span></button>';
+const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
+let navigationAnimation;
 let suppressScroll=false, scrollTimer, ready=false, checkoutNotice="", lastScrollKey="";
 let lastTabSignature="", lastCarouselGroup=null, touchStart=null, signingIn=false;
 let authNotice="", codeMode=false, codeEmail="", loginOpen=false;
@@ -32,6 +41,12 @@ function focus(target) {
   if (!target) return;
   target.tabIndex=-1;
   target.focus({preventScroll:true});
+}
+function revealView(section) {
+  navigationAnimation?.cancel();
+  if(!reducedMotion.matches) navigationAnimation=section.animate([
+    {opacity:.64,transform:"translateY(5px)"},{opacity:1,transform:"none"}
+  ],{duration:240,easing:"cubic-bezier(.22,.65,.3,1)"});
 }
 function facts(p) {
   return Object.entries({Brand:p.brand,"Best for":p.use||p.design,Processor:p.cpu,Graphics:p.gpu,Memory:p.ram&&p.ram+" GB",
@@ -61,8 +76,8 @@ function card(p) {
   return '<article class="card">'+
     '<button class="card-media" data-product="'+html(p.id)+'" aria-label="View '+html(p.name)+'"><img src="'+html(path(p.img))+'" alt="" loading="lazy"></button>'+
     '<div class="card-copy"><small>'+html(p.brand||categories[p.group])+' <span>· '+html(categories[p.group])+'</span></small><h3>'+html(p.name)+'</h3><p>'+html(money(p.price))+
-    '</p><div class="actions">'+button("Compare",'class="motion-action icon-compare" data-compare="'+html(p.id)+'" aria-pressed="'+s().compare.includes(p.id)+'"')+
-    button(s().shortlist.includes(p.id)?"Saved":"Shortlist",'class="motion-action icon-save" data-save="'+html(p.id)+'" aria-pressed="'+s().shortlist.includes(p.id)+'"')+'</div></div></article>';
+    '</p><div class="actions">'+shoppingAction("Compare","compare",'data-compare="'+html(p.id)+'" aria-pressed="'+s().compare.includes(p.id)+'"')+
+    shoppingAction(s().shortlist.includes(p.id)?"Saved":"Shortlist","save",'data-save="'+html(p.id)+'" aria-pressed="'+s().shortlist.includes(p.id)+'"')+'</div></div></article>';
 }
 function renderFilters(state) {
   const form=el("filterForm");
@@ -195,8 +210,11 @@ function renderProduct(state,p) {
   photos.innerHTML=(p.variants||[]).map((_,i)=>button(colors[i]||"Photo "+(i+1),
     'data-photo-color="'+i+'" aria-pressed="'+(i===variant.color)+'"')).join("");
   if(focusedColor!==null) photos.querySelector('[data-photo-color="'+focusedColor+'"]')?.focus({preventScroll:true});
-  el("compareCurrent").textContent=state.compare.includes(p.id)?"Remove comparison":"Add to comparison";
-  el("shortlistCurrent").textContent=state.shortlist.includes(p.id)?"Remove from shortlist":"Save to shortlist";
+  const compared=state.compare.includes(p.id), saved=state.shortlist.includes(p.id);
+  el("compareCurrent").setAttribute("aria-pressed",String(compared));
+  el("compareCurrent").lastElementChild.textContent=compared?"Remove comparison":"Add to comparison";
+  el("shortlistCurrent").setAttribute("aria-pressed",String(saved));
+  el("shortlistCurrent").lastElementChild.textContent=saved?"Remove from shortlist":"Save to shortlist";
 }
 function renderCompare(state) {
   const list=state.compare.map(id=>items.get(id)).filter(Boolean);
@@ -399,6 +417,7 @@ async function navigate(route,department=s().nav.department,product=null,clear=f
   if(stay) return;
   scrollToAnchor(anchor);
   focus(el(route==="product"?"productTitle":route==="compare"?"comparisonTitle":route==="browse"?"catalogTitle":"shop"));
+  revealView(el(route==="browse"?"catalog":route==="compare"?"comparison":route));
 }
 function recordScroll() {
   if(suppressScroll||!ready||document.querySelector("dialog[open]")) return;
@@ -474,7 +493,7 @@ function shortlist() {
       '" data-focus-key="'+html(p.id)+'-view" aria-label="View '+html(p.name)+'"><img src="'+html(path(p.img))+'" alt="" loading="lazy"></button>'+
       '<div class="shortlist-copy"><small>'+html(categories[p.group])+'</small><h3>'+html(p.name)+
       '</h3><strong>'+html(money(p.price))+'</strong><div class="actions">'+
-      button("Compare",'class="motion-action icon-compare" data-compare="'+html(p.id)+'" aria-label="Compare '+html(p.name)+'" aria-pressed="'+compared+'" data-focus-key="'+html(p.id)+'-compare"')+
+      shoppingAction("Compare","compare",'data-compare="'+html(p.id)+'" aria-label="Compare '+html(p.name)+'" aria-pressed="'+compared+'" data-focus-key="'+html(p.id)+'-compare"')+
       button("Remove",'class="shortlist-remove" data-save="'+html(p.id)+'" aria-label="Remove '+html(p.name)+' from shortlist" data-focus-key="'+html(p.id)+'-remove"')+'</div></div></article>';
   }).join(""):'<div class="shortlist-empty"><svg aria-hidden="true" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M6 4h12v16l-6-4-6 4z"/></svg>'+
     '<h3>No saved products yet</h3><p>Save products as you browse to find them here later.</p>'+
@@ -526,6 +545,7 @@ async function browseQuery(query) {
   if(!validValue("query",query)) {notice("Search text contains unsupported characters or private information.");return;}
   await sync.change({query,draft:query,"filter.page":1,nav:{...initial().nav,route:"browse",anchor:"catalog"}},"Search performed",{immediate:true});
   scrollToAnchor("catalog"); focus(el("catalogTitle"));
+  revealView(el("catalog"));
 }
 el("searchForm").addEventListener("submit",event=>{
   event.preventDefault();
@@ -718,6 +738,8 @@ document.addEventListener("click",async event=>{
   else if(d.action==="resume-latest") await recover(latestRecovery());
 });
 el("departments").innerHTML=Object.entries(categories).map(([id,name])=>button(name,'data-department="'+id+'"')).join("");
+el("compareCurrent").insertAdjacentHTML("afterbegin",shoppingIcon("compare"));
+el("shortlistCurrent").insertAdjacentHTML("afterbegin",shoppingIcon("save"));
 const featured=["asus-zenbook-14-oled","aer-travel-pack-4-28l","1"].map(id=>items.get(id)).filter(Boolean);
 const pickDescriptions=["A portable 14-inch laptop for work and study.","28 L of organized carry with room for a laptop.","An ankle-strap classic from our original sneaker lineup."];
 el("homePicks").innerHTML=featured.map((item,index)=>pick(item,pickDescriptions[index])).join("");

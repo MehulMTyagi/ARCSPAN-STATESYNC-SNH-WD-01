@@ -144,7 +144,7 @@ body {
 .sliderWrapper {
   display: flex;
   width: 500vw;
-  transition: transform 650ms cubic-bezier(.22,.72,.26,1);
+  transition: transform 400ms cubic-bezier(.22,.68,.28,1);
 }
 
 .sliderItem {
@@ -1100,7 +1100,6 @@ body{color:#23001e}
 .chat-suggestions { display:flex; flex-wrap:wrap; gap:6px; padding:8px 12px 1px; }
 #shopChat .chat-suggestions button { background:#401f3c; color:#e8e5e0; border:1px solid #83417a; border-radius:999px; font-size:.78rem; }
 #shopChat .chat-suggestions button:hover { background:#5c2e56; }
-#shopChat:not([hidden]) { transform-origin:bottom right; animation: wallet-open 260ms cubic-bezier(.2,.76,.28,1) both; }
 
 /* Directional hover timing adapted from Skiper UI's Animated Icons 002. */
 .departmentGuide .pick-arrow { transition: transform 240ms ease, background-color 180ms ease; }
@@ -1212,11 +1211,9 @@ body{color:#23001e}
   width:min(222px,calc(100vw - 32px)); padding:5px;
   border:1px solid #763a6e; border-radius:13px;
   background:#1f0f1d; color:#f9f9f8; box-shadow:0 15px 40px #1e0f1c66;
-  transform-origin:bottom right; animation:shop-menu-open 300ms cubic-bezier(.19,.82,.25,1) both;
+  transform-origin:bottom right; animation:shop-menu-open 200ms cubic-bezier(.22,.68,.28,1) both;
 }
-@keyframes shop-menu-open { from { opacity:0; transform:translateY(22px) scale(.46,.62); border-radius:30px; } to { opacity:1; transform:none; border-radius:13px; } }
-.chat-menu button { animation:chat-menu-content 200ms ease-out 85ms both; }
-@keyframes chat-menu-content { from { opacity:0; filter:blur(4px); } to { opacity:1; filter:blur(0); } }
+@keyframes shop-menu-open { from { opacity:.62; transform:translateY(5px) scale(.98); } to { opacity:1; transform:none; } }
 .chat-menu button { display:block; width:100%; border:0; border-radius:8px; background:transparent; color:inherit; text-align:left; font-size:.83rem; }
 .chat-menu button:is(:hover,:focus-visible) { background:#482343; }
 .chat-dock:has(#shopChatMenu:not([hidden])) .chat-gooey i:first-child { transform:translate(-8px,-16px) scale(.87); }
@@ -1449,16 +1446,19 @@ body{color:#23001e}
 .results-empty { grid-column:1/-1; border:1px dashed #c6bac6; border-radius:13px; padding:28px; }
 
 .motion-action { display:inline-flex; align-items:center; gap:.45em; transition:background .2s ease,transform .18s ease; }
-.motion-action:active { transform:scale(.945); }
-.motion-action:is(.icon-compare,.icon-save)::before {
-  display:block; content:""; width:14px; height:14px; background:currentColor; transition:transform .24s cubic-bezier(.2,.75,.2,1.45);
-  mask:var(--action-icon) center/contain no-repeat;
+.motion-action:active { transform:scale(.98); }
+.motion-action .shopping-action-icon { flex:none; transform-origin:center; transition:transform .24s ease; }
+/* Adapted from Skiper UI Animated Icons 002, https://skiper-ui.com/v1/skiper99 */
+.icon-compare .compare-tail { opacity:0; transition:opacity .2s ease,stroke-dashoffset .26s ease; stroke-dasharray:6; stroke-dashoffset:6; }
+.icon-compare:is(:hover,:focus-visible,[aria-pressed="true"]) .compare-tail { opacity:1; stroke-dashoffset:0; }
+.motion-action.icon-compare:is(:hover,:focus-visible) .shopping-action-icon { transform:translateX(1px); }
+.icon-save[aria-pressed="true"] .shopping-action-icon { fill:currentColor; }
+@media(prefers-reduced-motion:no-preference) {
+  .icon-save:is(:hover,:focus-visible,:active) .shopping-action-icon { animation:bookmark-settle .3s ease-out; }
+  @keyframes bookmark-settle { 28% { rotate:-8deg; } 57% { rotate:3deg; } }
 }
-.motion-action.icon-compare { --action-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7h18m-4-4 4 4-4 4M21 17H3m4 4-4-4 4-4'/%3E%3C/svg%3E"); }
-.motion-action.icon-save { --action-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M6 4h12v16l-6-4-6 4z'/%3E%3C/svg%3E"); }
-.motion-action:is(.icon-compare,.icon-save):is(:hover,:focus-visible)::before { transform:translateY(-2px) scale(1.14); }
-.motion-action > [aria-hidden="true"]:not(#syncIndicator) { transition:transform .24s cubic-bezier(.2,.75,.2,1.45); }
-.motion-action:is(:hover,:focus-visible) > [aria-hidden="true"]:not(#syncIndicator) { transform:translate(2px,-2px); }
+.motion-action > [aria-hidden="true"]:not(.shopping-action-icon) { transition:transform .24s cubic-bezier(.2,.75,.2,1.45); }
+.motion-action:is(:hover,:focus-visible) > [aria-hidden="true"]:not(.shopping-action-icon) { transform:translate(2px,-2px); }
 
 #productHighlights { width:min(100%,900px); gap:10px; }
 #productHighlights .feature[data-feature-index] { background:#faf8f3; border-color:#dad7cf; color:#3c1e38; border-radius:14px; }
@@ -1488,7 +1488,7 @@ body{color:#23001e}
 }
 @media(prefers-reduced-motion:reduce) {
   .auth-spinner { animation:none; }
-  .motion-action,.motion-action::before,.motion-action > [aria-hidden="true"],.catalog-result-area .card-media img { transition:none; }
+  .motion-action,.motion-action .shopping-action-icon,.icon-compare .compare-tail,.motion-action > [aria-hidden="true"]:not(.shopping-action-icon),.catalog-result-area .card-media img { transition:none; }
 }
 
 .morph-select { display:block; min-width:0; }
@@ -1915,6 +1915,34 @@ dialog.shortlist-panel { width:min(780px,calc(100% - 24px)); padding-bottom:15px
 .search-dropdown-empty { margin:4px; padding:9px 8px; color:var(--muted); font-size:.86rem; }
 @media(prefers-reduced-motion:reduce) { .search-dropdown #commandResults button { transition:none; } }
 
+@media(prefers-reduced-motion:no-preference) {
+  :is(#shopChat,#searchDropdown) {
+    --panel-shift:7px;
+    opacity:0;
+    transform:translateY(var(--panel-shift));
+    transition:opacity .17s ease-out,transform .21s cubic-bezier(.22,.68,.28,1),display .21s allow-discrete;
+  }
+  #searchDropdown { --panel-shift:-5px; }
+  :is(#shopChat,#searchDropdown):not([hidden]) { opacity:1; transform:none; }
+  :is(#shopChat,#searchDropdown)[hidden] { pointer-events:none; }
+
+  dialog.commerce-panel {
+    opacity:0;
+    transform:translateY(8px) scale(.99);
+    transition:opacity .17s ease-out,transform .23s cubic-bezier(.22,.68,.28,1),display .23s allow-discrete,overlay .23s allow-discrete;
+  }
+  dialog.commerce-panel[open] { opacity:1; transform:none; }
+  dialog.commerce-panel:not([open]) { pointer-events:none; }
+  dialog.commerce-panel::backdrop { opacity:0; transition:opacity .2s ease-out,display .23s allow-discrete,overlay .23s allow-discrete; }
+  dialog.commerce-panel[open]::backdrop { opacity:1; }
+
+  @starting-style {
+    :is(#shopChat,#searchDropdown):not([hidden]) { opacity:0; transform:translateY(var(--panel-shift)); }
+    dialog.commerce-panel[open] { opacity:0; transform:translateY(8px) scale(.99); }
+    dialog.commerce-panel[open]::backdrop { opacity:0; }
+  }
+}
+
 @media(max-width:760px), (pointer:coarse) {
   #shopChat {
     --chat-bottom-gap:max(8px,env(safe-area-inset-bottom,0px));
@@ -1968,7 +1996,6 @@ dialog.shortlist-panel { width:min(780px,calc(100% - 24px)); padding-bottom:15px
   #product .purchase-actions button { justify-content:center; min-height:44px; padding-inline:6px; font-size:.83rem; line-height:1.24; }
   #product .purchase-actions .uiverse-buy { width:100%; height:100%; padding:0; }
   #product .purchase-actions svg { flex-shrink:0; }
-  #product .purchase-actions .motion-action::before { flex-shrink:0; }
   .table-scroll { overscroll-behavior-x:contain; }
   .tear-footer-links { grid-template-columns:repeat(2,minmax(0,1fr)); width:calc(100% - 32px); padding-top:24px; gap:14px; }
   .tear-footer-brand { grid-column:auto; min-width:0; font-size:1.25rem; }
