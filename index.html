@@ -86,6 +86,10 @@
         </div>
       </form>
       <div class="header-links">
+        <div class="header-shopping">
+          <button type="button" id="compareLink" data-route="compare">Compare (0)</button>
+          <button type="button" id="shortlistLink" data-action="shortlist" aria-haspopup="dialog" aria-controls="shortlistDialog">Shortlist (0)</button>
+        </div>
         <!-- Logout icon adapted from Skiper 42 Animated Icons. -->
         <button type="button" id="headerLogout" class="basketButton logout-icon" data-action="logout" aria-label="Log out" data-tooltip="Log out" hidden>
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -126,7 +130,7 @@
     </section>
 
     <section id="catalog" class="wrap catalog" aria-labelledby="catalogTitle" hidden>
-      <div class="section-bar catalog-heading"><div><h1 id="catalogTitle">Products</h1><p id="resultsCount" role="status"></p></div><div class="actions"><button data-route="compare" id="compareLink" class="motion-action">Compare (0)</button><button data-action="shortlist" id="shortlistLink" class="motion-action">Shortlist (0)</button></div></div>
+      <div class="section-bar catalog-heading"><div><h1 id="catalogTitle">Products</h1><p id="resultsCount" role="status"></p></div></div>
       <div class="catalog-workspace">
       <details id="filters"><summary>Filters and sorting</summary>
         <form id="filterForm" class="filters">

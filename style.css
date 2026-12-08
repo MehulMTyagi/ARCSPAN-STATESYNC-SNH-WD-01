@@ -94,6 +94,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .search {
@@ -665,6 +667,10 @@ img:is([src*="/catalog/aer-"], [src*="/catalog/sony-whch720n."],
 body{color:#23001e}
 .site-header{background:#23001e;color:white;padding:20px 50px}
 .header-links{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.header-shopping { display:flex; align-items:center; gap:6px; }
+.site-header .header-shopping button { min-height:40px; padding:6px 10px; border:1px solid #91738a; border-radius:8px; background:transparent; color:#fbf9f4; font-size:.88rem; }
+.site-header .header-shopping button:hover { background:var(--midnight-raised); border-color:var(--gold); }
+.site-header .header-shopping button:focus-visible { outline-color:var(--gold); }
 .site-header .searchInput{border:0;padding:0;background:transparent;width:min(28vw,320px);color:white}
 .site-header .searchSubmit{min-height:0}
 .site-header .basketButton{color:white}
@@ -1577,7 +1583,10 @@ IN THE SOFTWARE.
 .account-editorial :is(.brand-lockup,.account-copy p) { color:var(--gold); }
 #accessScreen.access-screen:has(#walletLogin) { background:#f4f0e9; }
 #productHighlights .feature[data-feature-index]:has([aria-pressed="true"]) { background:linear-gradient(125deg,var(--midnight) 18%,var(--midnight-raised)); }
-#productHighlights .feature[data-feature-index]:not(:has([aria-pressed="true"])) { background:#faf8f4; }
+#productHighlights .feature:nth-child(1 of .feature:not(:has([aria-pressed="true"]))) { background:#f9e5bc; border-color:#dbc48f; }
+#productHighlights .feature:nth-child(2 of .feature:not(:has([aria-pressed="true"]))) { background:#d4ece9; border-color:#a7cfc9; }
+#productHighlights .feature:nth-child(3 of .feature:not(:has([aria-pressed="true"]))) { background:#f6dcd9; border-color:#dfb6b3; }
+#productHighlights .feature:not(:has([aria-pressed="true"])) .featureExpand { background:#23001e10; }
 #productHighlights .feature-specs { background:#d8efec; border-color:var(--teal); color:var(--midnight); }
 #productHighlights .feature-specs:hover { background:#c8e8e4; }
 #product .variants label:has(.morph-select) { border-color:#dfd4d2; background:var(--paper); }
