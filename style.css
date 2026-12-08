@@ -1796,7 +1796,11 @@ IN THE SOFTWARE.
   .departmentGuide .photo-guide h2 { padding-inline:16px; margin-bottom:8px; font-size:clamp(1.45rem,5.4vw,1.8rem); }
   .gallery-packing { margin-inline:16px; }
   .gallery-scroll { overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x proximity; scroll-padding-inline:16px; }
-  .gallery-track { width:max-content; justify-content:start; gap:10px; padding:6px 16px 14px; --photo-width:clamp(126px,39vw,186px); --photo-overlap:0px; }
+  .gallery-track {
+    display:grid; grid-auto-flow:column; grid-auto-columns:var(--photo-width);
+    width:max-content; justify-content:start; gap:10px; padding:6px 16px 14px;
+    --photo-width:clamp(126px,39vw,186px); --photo-overlap:0px;
+  }
   .gallery-photo { scroll-snap-align:start; margin:0; transform:none; box-shadow:0 3px 9px #23001e18; }
   .gallery-photo:is(:hover,:focus-visible,.gallery-dragging) { transform:none; box-shadow:0 3px 9px #23001e28; }
   .gallery-enter .gallery-photo { animation-name:gallery-phone-enter; animation-duration:.28s; animation-delay:0s; }
