@@ -658,7 +658,6 @@ img:is([src*="/catalog/aer-"], [src*="/catalog/sony-whch720n."],
 }
 .shopChatInputRow input::placeholder { color: var(--chat-muted); }
 @media (max-width: 540px) {
-  #shopChat { height: min(440px, 54dvh); }
   #shopChatToggle { width: 58px; height: 58px; }
 }
 #shopChatMode { display: block; color: #ddd9d2; font-size: .8rem; }
@@ -1915,6 +1914,27 @@ dialog.shortlist-panel { width:min(780px,calc(100% - 24px)); padding-bottom:15px
 .search-option-ripple { position:absolute; pointer-events:none; border-radius:50%; background:radial-gradient(circle,#20a39e67 22%,#20a39e10 52%,transparent 75%); }
 .search-dropdown-empty { margin:4px; padding:9px 8px; color:var(--muted); font-size:.86rem; }
 @media(prefers-reduced-motion:reduce) { .search-dropdown #commandResults button { transition:none; } }
+
+@media(max-width:760px), (pointer:coarse) {
+  #shopChat {
+    --chat-bottom-gap:max(8px,env(safe-area-inset-bottom,0px));
+    --chat-height-limit:calc(var(--chat-visible-height,100dvh) - var(--chat-bottom-gap) - 8px);
+    left:max(8px,env(safe-area-inset-left,0px));
+    right:max(8px,env(safe-area-inset-right,0px));
+    bottom:calc(var(--chat-keyboard-inset,0px) + var(--chat-bottom-gap));
+    width:auto;
+    height:min(560px,72dvh,var(--chat-height-limit));
+  }
+  #shopChat.chat-compact { height:var(--chat-height-limit); }
+  #shopChat .shopChatHeader { flex:none; padding:4px 12px; }
+  #shopChatClose,.shopChatInputRow :is(input,button) { min-height:44px; }
+  #shopChatClose { min-width:44px; }
+  #shopChatLog { overscroll-behavior:contain; }
+  #shopChatForm { flex:none; padding:6px 10px 10px; }
+  .shopChatInputRow input { font-size:16px; }
+  #shopChat.chat-compact .chat-suggestions { display:none; }
+  #shopChat.chat-compact #shopChatForm label { font-size:.8rem; }
+}
 
 @media(max-width:760px) {
   body { overflow-x:clip; }

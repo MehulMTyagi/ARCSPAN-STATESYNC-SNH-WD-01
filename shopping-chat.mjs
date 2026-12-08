@@ -63,10 +63,24 @@ export function mountShoppingChat(catalog) {
   const log=document.getElementById("shopChatLog"), mode=document.getElementById("shopChatMode");
   const dock=toggle.closest(".chat-dock");
   const quickForm=document.getElementById("quickChatForm"), quickInput=document.getElementById("quickChatInput");
-  let pinned=false;
+  const touchFirst=matchMedia("(pointer: coarse)");
+  const viewport=window.visualViewport;
   let closeTimer;
   mode.textContent="Catalog assistant";
   mode.hidden=false;
+  function fitViewport() {
+    if(panel.hidden) return;
+    const height=viewport?.height??window.innerHeight;
+    const bottom=height+(viewport?.offsetTop??0);
+    const atEnd=log.scrollHeight-log.scrollTop-log.clientHeight<24;
+    panel.style.setProperty("--chat-visible-height",height+"px");
+    panel.style.setProperty("--chat-keyboard-inset",Math.max(0,window.innerHeight-bottom)+"px");
+    panel.classList.toggle("chat-compact",height<440);
+    if(atEnd) log.scrollTop=log.scrollHeight;
+  }
+  viewport?.addEventListener("resize",fitViewport);
+  viewport?.addEventListener("scroll",fitViewport);
+  window.addEventListener("resize",fitViewport);
   function message(text,role,picks=[]) {
     const bubble=document.createElement("div");
     bubble.className="shopChatMessage"+(role==="You"?" shopChatUser":"");
@@ -91,44 +105,39 @@ export function mountShoppingChat(catalog) {
     log.scrollTop=log.scrollHeight;
   }
   function setOpen(open) {
-    pinned=false;
     setMenu(false);
     panel.hidden=!open;
     toggle.hidden=open;
     toggle.setAttribute("aria-expanded",String(open));
-    if(!open) { toggle.focus();return; }
+    if(!open) { toggle.focus({preventScroll:true});return; }
+    fitViewport();
     if(!log.childElementCount) message("Ask me about products, prices, or specs in the Arcspan catalog.","Arcspan");
-    input.focus();
+    (touchFirst.matches?close:input).focus({preventScroll:true});
   }
-  function setMenu(open,{focus=false}={}) {
+  function setMenu(open) {
     clearTimeout(closeTimer);
     menu.hidden=!open;
-    if(!open) pinned=false;
-    toggle.setAttribute("aria-expanded",String(open));
-    if(focus) (open?quickInput:toggle).focus();
   }
   dock.addEventListener("pointerenter",event=>{
     if(event.pointerType==="mouse" && panel.hidden && !document.getElementById("storefront").inert) setMenu(true);
   });
   dock.addEventListener("pointerleave",event=>{
-    if(event.pointerType==="mouse" && !pinned && !menu.contains(document.activeElement)) {
+    if(event.pointerType==="mouse" && !menu.contains(document.activeElement)) {
       closeTimer=setTimeout(()=>setMenu(false),140);
     }
   });
-  toggle.addEventListener("click",()=>{
-    if(pinned) setMenu(false,{focus:true});
-    else {
-      pinned=true;
-      setMenu(true,{focus:true});
-    }
+  dock.addEventListener("focusout",event=>{
+    if(!dock.contains(event.relatedTarget)&&!dock.matches(":hover")) setMenu(false);
   });
-  document.getElementById("shopChatOpen").addEventListener("click",()=>{
+  function openFromDock() {
     if(quickInput.value.trim()) {
       input.value=quickInput.value;
       quickInput.value="";
     }
     setOpen(true);
-  });
+  }
+  toggle.addEventListener("click",openFromDock);
+  document.getElementById("shopChatOpen").addEventListener("click",openFromDock);
   quickForm.addEventListener("submit",event=>{
     event.preventDefault();
     const text=quickInput.value.trim();
@@ -138,7 +147,11 @@ export function mountShoppingChat(catalog) {
     send(text);
   });
   dock.addEventListener("keydown",event=>{
-    if(event.key==="Escape") {event.preventDefault();setMenu(false,{focus:true});}
+    if(event.key==="Escape"&&!menu.hidden) {
+      event.preventDefault();
+      setMenu(false);
+      toggle.focus({preventScroll:true});
+    }
   });
   document.addEventListener("pointerdown",event=>{
     if(!menu.hidden&&!menu.contains(event.target)&&!toggle.contains(event.target)) setMenu(false);
@@ -165,7 +178,6 @@ export function mountShoppingChat(catalog) {
   });
   return ()=>{
     quickInput.value="";
-    pinned=false;
     setMenu(false);
   };
 }

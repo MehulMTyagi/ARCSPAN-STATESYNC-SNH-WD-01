@@ -163,8 +163,7 @@ test("original storefront carousel and catalog chat work without changing the la
   await expect(page.getByRole("dialog",{name:"Demo checkout"})).toBeVisible();
   await page.getByRole("button",{name:"Close checkout"}).click();
   await page.getByRole("button",{name:"Shopping chat",exact:true}).click();
-  await expect(page.locator("#shopChatMenu")).toBeVisible();
-  await page.getByRole("button",{name:"Open shopping chat",exact:true}).click();
+  await expect(page.locator("#shopChatMenu")).toBeHidden();
   await expect(page.locator("#shopChat")).toBeVisible();
   await page.locator("#shopChatInput").fill("What is the price of the ASUS Zenbook 14 OLED?");
   await page.locator("#shopChatInput").press("Enter");
@@ -256,6 +255,7 @@ test("command search navigates by keyboard and the chat shortcut fills the compo
   await expect(sheet).not.toHaveAttribute("d",initialRidge);
   await page.getByRole("button",{name:"Shopping chat",exact:true}).hover();
   await expect(page.locator("#shopChatMenu")).toBeVisible();
+  await expect(page.locator("#shopChat")).toBeHidden();
   const question=page.getByRole("textbox",{name:"Ask about a product"});
   await question.hover();
   await expect(page.locator("#shopChatMenu")).toBeVisible();
@@ -263,6 +263,48 @@ test("command search navigates by keyboard and the chat shortcut fills the compo
   await question.press("Enter");
   await expect(page.locator("#shopChatLog")).toContainText("Laptops under ₹70,000");
   await expect(page.locator("#shopChatLog")).toContainText("From the demo catalog");
+});
+
+test("phone chat opens on tap and fits the viewport above the keyboard",async({browser,baseURL})=>{
+  const phone=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  try {
+    await phone.addInitScript(()=>{
+      const viewport=new EventTarget();
+      Object.assign(viewport,{height:innerHeight,offsetTop:0});
+      Object.defineProperty(window,"visualViewport",{value:viewport});
+    });
+    const page=await phone.newPage();
+    await page.goto(baseURL);
+    const launcher=page.getByRole("button",{name:"Shopping chat",exact:true});
+    await launcher.tap();
+    const chat=page.locator("#shopChat"), input=chat.getByRole("textbox"), send=chat.getByRole("button",{name:"Send",exact:true});
+    await expect(chat).toBeVisible();
+    await expect(page.locator("#shopChatMenu")).toBeHidden();
+    await expect(input).not.toBeFocused();
+    await input.tap();
+    await page.evaluate(()=>{
+      Object.assign(visualViewport,{height:280,offsetTop:130});
+      visualViewport.dispatchEvent(new Event("resize"));
+      visualViewport.dispatchEvent(new Event("scroll"));
+    });
+    await expect(chat).toHaveClass(/chat-compact/);
+    await expect.poll(async()=>{
+      const panel=await chat.boundingBox(), button=await send.boundingBox();
+      return panel.y>=130&&button.y+button.height<=410;
+    }).toBe(true);
+    await input.fill("Laptops under ₹70,000");
+    await send.tap();
+    await expect(chat.getByRole("log")).toContainText("From the demo catalog");
+    await page.evaluate(()=>{
+      Object.assign(visualViewport,{height:innerHeight,offsetTop:0});
+      visualViewport.dispatchEvent(new Event("resize"));
+    });
+    await expect(chat).not.toHaveClass(/chat-compact/);
+    await chat.getByRole("button",{name:"Close shopping chat"}).tap();
+    await expect(launcher).toBeFocused();
+  } finally {
+    await phone.close();
+  }
 });
 
 test("shortlist shows saved products, supports comparison, and returns focus after removal",async({page})=>{
