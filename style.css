@@ -76,6 +76,7 @@ thead th{background:var(--ink);color:white}
 /* Original storefront and shopping chat theme. */
 html {
   scroll-behavior: smooth;
+  overscroll-behavior-x: none;
 }
 
 body {
@@ -366,6 +367,7 @@ footer {
   justify-content: safe center;
   flex-wrap: nowrap;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   gap: clamp(14px, 3.1vw, 50px);
   scrollbar-width: thin;
   scrollbar-color: #525252 #23001e;
@@ -1720,6 +1722,10 @@ IN THE SOFTWARE.
   width:min(90%,var(--stage-size)); height:86%; max-height:var(--stage-size);
   object-fit:contain; object-position:center;
 }
+/* The L14 source reserves space to the right of the laptop for a separate AMD mark. */
+#productHero .slide-visual .sliderImg[src$="/thinkpad-l14-gen-5-amd.webp"] {
+  object-view-box:inset(0 23.7% 0 0);
+}
 .slide-info {
   grid-area:1/2; display:grid; justify-items:start; gap:clamp(12px,2vw,26px);
   min-width:0; position:relative; z-index:2; align-content:center;
@@ -1737,9 +1743,10 @@ IN THE SOFTWARE.
 #detailTitle,.gallery-name,.tear-footer-links a,.tear-footer-links button { overflow-wrap:anywhere; }
 @media(max-width:700px) {
   #productHero .sliderItem {
-    grid-template-columns:minmax(0,1fr); min-height:0; gap:8px;
-    padding:18px clamp(15px,5vw,30px) 38px;
+    grid-template-columns:minmax(0,1fr); min-height:0; gap:14px;
+    padding:18px clamp(15px,5vw,30px) 32px;
   }
+  #productHero { clip-path:polygon(0 0,100% 0,100% 100%,0 calc(100% - 20px)); touch-action:pan-y pinch-zoom; }
   #productHero .slide-visual { grid-area:2/1; --stage-size:clamp(185px,67vw,360px); }
   .slide-info { grid-area:1/1; grid-template-columns:minmax(0,1fr) auto; gap:7px 9px; }
   #productHero .slide-info .sliderTitle { grid-column:1/-1; font-size:clamp(1.4rem,6.2vw,2.2rem); }
@@ -1749,7 +1756,7 @@ IN THE SOFTWARE.
 /* Overlapping photographs, adapted from the supplied PhotoGallery. */
 .photo-guide h2 { text-align:center; }
 .gallery-packing { max-width:510px; margin:0 auto 8px; }
-.gallery-scroll { max-width:100%; }
+.gallery-scroll { max-width:100%; overflow-x:clip; }
 .gallery-track {
   display:flex; justify-content:center; isolation:isolate; padding:29px 17px 44px;
   --photo-width:clamp(132px,18.5vw,222px);
@@ -1784,11 +1791,16 @@ IN THE SOFTWARE.
   from { opacity:0; translate:calc(var(--gallery-shift) * (var(--photo-width) - var(--photo-overlap))) 16px; rotate:calc(-1 * var(--gallery-tilt)); }
   to { opacity:1; translate:0 0; rotate:0deg; }
 }
-@media(max-width:660px) {
-  .gallery-scroll { overflow-x:auto; scroll-snap-type:x proximity; }
-  .gallery-track { width:max-content; min-width:100%; --photo-width:clamp(132px,41vw,195px); --photo-overlap:13px; }
-  .gallery-photo { scroll-snap-align:center; }
-  @keyframes gallery-spread { from { opacity:0; translate:0 12px; } to { opacity:1; translate:0 0; } }
+@media(max-width:700px) {
+  .departmentGuide .photo-guide { width:100%; padding:22px 0 12px; }
+  .departmentGuide .photo-guide h2 { padding-inline:16px; margin-bottom:8px; font-size:clamp(1.45rem,5.4vw,1.8rem); }
+  .gallery-packing { margin-inline:16px; }
+  .gallery-scroll { overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x proximity; scroll-padding-inline:16px; }
+  .gallery-track { width:max-content; justify-content:start; gap:10px; padding:6px 16px 14px; --photo-width:clamp(126px,39vw,186px); --photo-overlap:0px; }
+  .gallery-photo { scroll-snap-align:start; margin:0; transform:none; box-shadow:0 3px 9px #23001e18; }
+  .gallery-photo:is(:hover,:focus-visible,.gallery-dragging) { transform:none; box-shadow:0 3px 9px #23001e28; }
+  .gallery-enter .gallery-photo { animation-name:gallery-phone-enter; animation-duration:.28s; animation-delay:0s; }
+  @keyframes gallery-phone-enter { from { opacity:.78; translate:0 6px; } to { opacity:1; translate:0 0; } }
 }
 
 /* Pushpin and torn-paper stage stay below the interactive footer content. */
@@ -1899,3 +1911,46 @@ dialog.shortlist-panel { width:min(780px,calc(100% - 24px)); padding-bottom:15px
 .search-option-ripple { position:absolute; pointer-events:none; border-radius:50%; background:radial-gradient(circle,#20a39e67 22%,#20a39e10 52%,transparent 75%); }
 .search-dropdown-empty { margin:4px; padding:9px 8px; color:var(--muted); font-size:.86rem; }
 @media(prefers-reduced-motion:reduce) { .search-dropdown #commandResults button { transition:none; } }
+
+@media(max-width:760px) {
+  body { overflow-x:clip; }
+  .site-header { padding:10px 12px 4px; }
+  .navTop { display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px 10px; }
+  .site-header .shopHome { gap:4px; font-size:clamp(1.12rem,5.25vw,1.45rem); min-height:44px; }
+  .site-header .shopHome img { width:28px; height:28px; }
+  .site-header .search { width:100%; min-width:0; min-height:44px; padding:5px 9px; }
+  .site-header .searchInput { flex:1; width:0; min-width:0; font-size:16px; }
+  .site-header #commandShortcut { display:none; }
+  .search-dropdown { inset-inline:auto 0; width:min(350px,calc(100vw - 24px)); }
+  .header-links { grid-column:1/-1; justify-content:space-between; gap:4px; }
+  .header-shopping { gap:4px; }
+  .site-header .header-shopping button { padding-inline:6px; font-size:.8rem; min-height:44px; }
+  .header-links #headerLogout,.header-links .uiverse-cart { width:44px; min-height:44px; height:44px; }
+  .header-links .uiverse-cart-icon { width:19px; height:auto; }
+  .header-links .limitedOffer { font-size:.8rem; padding:10px 0; line-height:1.4; min-height:44px; }
+  .departmentNav { margin:4px 0 0; gap:2px; justify-content:safe center; flex-wrap:nowrap; overflow:auto hidden; overscroll-behavior-x:contain; scrollbar-width:thin; }
+  .departmentNav button { flex:none; min-height:44px; font-size:.83rem; padding:6px 7px; }
+  #taskNav { gap:8px; }
+  #taskNav .menuItem { margin:6px 0; min-height:44px; font-size:.8rem; }
+  #product .product-grid { grid-template-columns:minmax(0,1fr); min-height:0; gap:14px; padding-inline:16px; }
+  .product-body { padding-block:18px 28px; }
+  #product .productDetails { min-width:0; }
+  #product .variants { display:flex; flex-wrap:wrap; gap:7px; }
+  #product .variants label { min-width:0; padding:5px 8px; }
+  #product .variants label:has(.morph-select) { flex:1 1 122px; }
+  #product .variants label:has(#quantity) { flex:0 0 74px; }
+  #product .variants #quantity { font-size:16px; }
+  #product .purchase-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; }
+  #product .purchase-actions button { justify-content:center; min-height:44px; padding-inline:6px; font-size:.83rem; line-height:1.24; }
+  #product .purchase-actions .uiverse-buy { width:100%; height:100%; padding:0; }
+  #product .purchase-actions svg { flex-shrink:0; }
+  #product .purchase-actions .motion-action::before { flex-shrink:0; }
+  .table-scroll { overscroll-behavior-x:contain; }
+  .tear-footer-links { grid-template-columns:repeat(2,minmax(0,1fr)); width:calc(100% - 32px); padding-top:24px; gap:14px; }
+  .tear-footer-brand { grid-column:auto; min-width:0; font-size:1.25rem; }
+  .tear-footer-brand img { width:30px; height:30px; }
+  .tear-footer-links nav button,.tear-top { min-height:44px; }
+  .tear-top { display:flex; align-items:center; font-size:.83rem; }
+  .tear-news { grid-column:1/-1; }
+  .tear-news input { flex:1 1 120px; font-size:16px; }
+}
